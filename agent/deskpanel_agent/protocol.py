@@ -41,6 +41,16 @@ ACTIONS = (
     "pet.mood",
     "pet.nap",
     "pet.settings",
+    "pet.buy",
+    "pet.wear",
+    "pet.place",
+    "pet.unplace",
+    "pet.earn",
+    "pet.gift.claim",
+    "pet.highfive",
+    "pet.game.start",
+    "pet.game.finish",
+    "pet.debug",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -478,6 +488,70 @@ class PetSettings(M):
 class PetItem(M):
     id: int
     at: int
+    food: str | None = None  # bowls: kibble | tuna | chicken
+
+
+class PetEvent(M):
+    """Something to celebrate once per screen (coins landed, a level-up...)."""
+    id: int
+    type: Literal["coins", "level", "gift", "quest", "streak"]
+    coins: int = 0
+    text: str = ""
+    at: int = 0
+    level: int | None = None
+    unlock: str | None = None
+
+
+class PetPlacement(M):
+    item: str
+    page: str
+    card: int
+    fx: float
+
+
+class PetQuest(M):
+    id: str
+    text: str
+    goal: int
+    progress: int
+    done: bool
+
+
+class PetQuests(M):
+    day: str = ""
+    items: list[PetQuest] = Field(default_factory=list)
+    bonus_done: bool = False
+    resets_at: int = 0
+
+
+class PetStreakNext(M):
+    days: int
+    coins: int
+
+
+class PetStreak(M):
+    days: int = 0
+    today_fed: bool = False
+    today_played: bool = False
+    next: PetStreakNext | None = None
+
+
+class PetLaser(M):
+    best: int = 0
+    paid_today: int = 0
+    paid_max: int = 3
+    can_start: bool = True
+    why: Literal["asleep", "sulking", "tired"] | None = None
+
+
+class PetShopItem(M):
+    id: str
+    name: str
+    price: int
+    use: str | None = None    # toys: roll | pounce | hide; furniture: nap | scratch | sit | climb
+    slot: str | None = None   # accessories: head | neck | face
+    fun: int | None = None    # food
+    xp: int | None = None     # food
 
 
 class PetDiary(M):
@@ -505,6 +579,23 @@ class PetData(TopicData):
     bowl: PetItem | None = None
     treats: list[PetItem] = Field(default_factory=list)
     diary: list[PetDiary] = Field(default_factory=list)
+    # the game (game/*.py; numbers in game/tuning.toml)
+    coins: int = 0
+    xp: int = 0
+    level_xp: int = 0
+    next_xp: int | None = None
+    unlocked: list[str] = Field(default_factory=list)
+    owned: list[str] = Field(default_factory=list)
+    wearing: str | None = None
+    placements: dict[str, list[PetPlacement]] = Field(default_factory=dict)
+    gift_ready: Literal["daily", "golden"] | None = None
+    streak: PetStreak = Field(default_factory=PetStreak)
+    quests: PetQuests = Field(default_factory=PetQuests)
+    laser: PetLaser = Field(default_factory=PetLaser)
+    events: list[PetEvent] = Field(default_factory=list)
+    catalog: dict[str, list[PetShopItem]] = Field(default_factory=dict)
+    rules: dict = Field(default_factory=dict)
+    debug: bool = False
 
 
 TOPIC_MODELS: dict[str, type[M]] = {

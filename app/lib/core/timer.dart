@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'conn/controller.dart';
 import 'settings.dart';
 
 enum TimerMode {
@@ -176,10 +177,45 @@ class TimerNotifier extends Notifier<TimerState> {
     final p = ref.read(prefsProvider);
     p.setInt('timer.sessions', sessions);
     p.setInt('timer.sessionsDay', today);
+    final wasFocus = state.mode == TimerMode.focus;
+    final endAt = state.endAt ?? now;
     state = state.copy(
         running: false, clearEnd: true, remaining: state.total, sessions: sessions, sessionsDay: today, doneAt: now);
     HapticFeedback.heavyImpact();
     onFinished?.call();
+    if (wasFocus) _earnFocus(endAt);
+  }
+
+  // A finished focus session earns fish coins for the desk cat (`pet.earn` on the laptop,
+  // which pays each session once, by id, within its daily cap). Kept in a small queue until
+  // the laptop has it, so a session finished offline still counts.
+
+  static const _queueKey = 'pet.earnQueue';
+
+  void _earnFocus(DateTime endAt) {
+    final p = ref.read(prefsProvider);
+    final q = [...(p.getStringList(_queueKey) ?? const <String>[]), 'phone:${endAt.millisecondsSinceEpoch}'];
+    p.setStringList(_queueKey, q.length > 20 ? q.sublist(q.length - 20) : q);
+    flushEarnQueue();
+  }
+
+  bool _flushing = false;
+
+  /// Sends queued focus sessions (also called when the laptop connects).
+  Future<void> flushEarnQueue() async {
+    if (_flushing) return;
+    final p = ref.read(prefsProvider);
+    if ((p.getStringList(_queueKey) ?? const []).isEmpty) return;
+    _flushing = true;
+    try {
+      for (final id in [...?p.getStringList(_queueKey)]) {
+        final r = await ref.read(agentProvider.notifier).request('pet.earn', {'kind': 'focus', 'id': id});
+        if (!r.ok && (r.code == 'disconnected' || r.code == 'timeout')) break; // try again on reconnect
+        p.setStringList(_queueKey, [...?p.getStringList(_queueKey)]..remove(id));
+      }
+    } finally {
+      _flushing = false;
+    }
   }
 }
 

@@ -15,7 +15,7 @@
   "hunger": 26.0,
   "energy": 82.0,
   "fun": 67.0,
-  "bond": 47.2,
+  "bond": 46.2,
   "annoy": 0.0,
   "mood": "happy",
   "asleep": false,
@@ -26,7 +26,8 @@
   "bond_name": "Friendly",
   "bowl": {
     "id": 1,
-    "at": 1764580000000
+    "at": 1764580000000,
+    "food": "kibble"
   },
   "treats": [],
   "diary": [
@@ -38,5 +39,566 @@
       "at": 1764580000000,
       "text": "Moved in"
     }
-  ]
+  ],
+  "coins": 120,
+  "xp": 177,
+  "level_xp": 37,
+  "next_xp": 60,
+  "unlocked": [
+    "blink",
+    "come",
+    "gift",
+    "music_nap"
+  ],
+  "owned": [
+    "bed",
+    "collar",
+    "yarn"
+  ],
+  "wearing": "collar",
+  "placements": {
+    "phone": [
+      {
+        "item": "bed",
+        "page": "home",
+        "card": 1,
+        "fx": 0.5
+      }
+    ],
+    "desk": [
+      {
+        "item": "bed",
+        "page": "home",
+        "card": 1,
+        "fx": 0.5
+      }
+    ]
+  },
+  "gift_ready": "daily",
+  "streak": {
+    "days": 0,
+    "today_fed": false,
+    "today_played": false,
+    "next": {
+      "days": 7,
+      "coins": 30
+    }
+  },
+  "quests": {
+    "day": "2025-12-01",
+    "items": [
+      {
+        "id": "laser20",
+        "text": "Score 20 in laser chase",
+        "goal": 20,
+        "progress": 0,
+        "done": false
+      },
+      {
+        "id": "treat2",
+        "text": "Give Mochi 2 treats",
+        "goal": 2,
+        "progress": 0,
+        "done": false
+      },
+      {
+        "id": "pet5",
+        "text": "Pet Mochi 5 times",
+        "goal": 5,
+        "progress": 1,
+        "done": false
+      }
+    ],
+    "bonus_done": false,
+    "resets_at": 1764613800000
+  },
+  "laser": {
+    "best": 0,
+    "paid_today": 0,
+    "paid_max": 3,
+    "can_start": true,
+    "why": null
+  },
+  "events": [
+    {
+      "id": 1,
+      "type": "coins",
+      "coins": 400,
+      "text": "Test coins",
+      "at": 1764580000000,
+      "level": null,
+      "unlock": null
+    },
+    {
+      "id": 2,
+      "type": "coins",
+      "coins": 10,
+      "text": "Focus session",
+      "at": 1764580000000,
+      "level": null,
+      "unlock": null
+    }
+  ],
+  "catalog": {
+    "food": [
+      {
+        "id": "kibble",
+        "name": "Kibble",
+        "price": 0,
+        "use": null,
+        "slot": null,
+        "fun": 10,
+        "xp": 4
+      },
+      {
+        "id": "milk",
+        "name": "Cat milk",
+        "price": 10,
+        "use": null,
+        "slot": null,
+        "fun": 14,
+        "xp": 5
+      },
+      {
+        "id": "tuna",
+        "name": "Tuna",
+        "price": 15,
+        "use": null,
+        "slot": null,
+        "fun": 20,
+        "xp": 8
+      },
+      {
+        "id": "cheese",
+        "name": "Cheese nibbles",
+        "price": 18,
+        "use": null,
+        "slot": null,
+        "fun": 20,
+        "xp": 8
+      },
+      {
+        "id": "sardines",
+        "name": "Sardines",
+        "price": 20,
+        "use": null,
+        "slot": null,
+        "fun": 22,
+        "xp": 9
+      },
+      {
+        "id": "chicken",
+        "name": "Chicken",
+        "price": 25,
+        "use": null,
+        "slot": null,
+        "fun": 30,
+        "xp": 12
+      },
+      {
+        "id": "salmon",
+        "name": "Salmon",
+        "price": 30,
+        "use": null,
+        "slot": null,
+        "fun": 32,
+        "xp": 13
+      },
+      {
+        "id": "turkey",
+        "name": "Turkey",
+        "price": 30,
+        "use": null,
+        "slot": null,
+        "fun": 32,
+        "xp": 13
+      },
+      {
+        "id": "shrimp",
+        "name": "Shrimp",
+        "price": 35,
+        "use": null,
+        "slot": null,
+        "fun": 35,
+        "xp": 14
+      },
+      {
+        "id": "beef",
+        "name": "Beef",
+        "price": 40,
+        "use": null,
+        "slot": null,
+        "fun": 38,
+        "xp": 16
+      },
+      {
+        "id": "crab",
+        "name": "Crab",
+        "price": 45,
+        "use": null,
+        "slot": null,
+        "fun": 40,
+        "xp": 17
+      },
+      {
+        "id": "sushi",
+        "name": "Sushi feast",
+        "price": 60,
+        "use": null,
+        "slot": null,
+        "fun": 45,
+        "xp": 20
+      }
+    ],
+    "toys": [
+      {
+        "id": "spring",
+        "name": "Spring",
+        "price": 40,
+        "use": "pounce",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "crinkle",
+        "name": "Crinkle ball",
+        "price": 45,
+        "use": "roll",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "bellball",
+        "name": "Bell ball",
+        "price": 50,
+        "use": "roll",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "yarn",
+        "name": "Yarn ball",
+        "price": 60,
+        "use": "roll",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "wand",
+        "name": "Feather wand",
+        "price": 70,
+        "use": "pounce",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "fish",
+        "name": "Fish plush",
+        "price": 75,
+        "use": "pounce",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "bag",
+        "name": "Paper bag",
+        "price": 80,
+        "use": "hide",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "mouse",
+        "name": "Toy mouse",
+        "price": 90,
+        "use": "pounce",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "treatball",
+        "name": "Treat ball",
+        "price": 95,
+        "use": "roll",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "catnip",
+        "name": "Catnip pillow",
+        "price": 110,
+        "use": "pounce",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "box",
+        "name": "Cardboard box",
+        "price": 120,
+        "use": "hide",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "tunnel",
+        "name": "Play tunnel",
+        "price": 160,
+        "use": "hide",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      }
+    ],
+    "furniture": [
+      {
+        "id": "scratcher",
+        "name": "Flat scratcher",
+        "price": 90,
+        "use": "scratch",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "cushion",
+        "name": "Cushion",
+        "price": 120,
+        "use": "nap",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "bed",
+        "name": "Bed",
+        "price": 150,
+        "use": "nap",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "grass",
+        "name": "Cat grass pot",
+        "price": 160,
+        "use": "sit",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "post",
+        "name": "Scratching post",
+        "price": 200,
+        "use": "climb",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "shelf",
+        "name": "Wall shelf",
+        "price": 220,
+        "use": "sit",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "heatpad",
+        "name": "Heated pad",
+        "price": 260,
+        "use": "nap",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "hammock",
+        "name": "Hammock",
+        "price": 280,
+        "use": "nap",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "perch",
+        "name": "Window perch",
+        "price": 300,
+        "use": "sit",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "igloo",
+        "name": "Igloo bed",
+        "price": 340,
+        "use": "nap",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "aquarium",
+        "name": "Aquarium",
+        "price": 380,
+        "use": "sit",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "tree",
+        "name": "Cat tree",
+        "price": 450,
+        "use": "climb",
+        "slot": null,
+        "fun": null,
+        "xp": null
+      }
+    ],
+    "accessories": [
+      {
+        "id": "collar",
+        "name": "Collar",
+        "price": 80,
+        "use": null,
+        "slot": "neck",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "bandana",
+        "name": "Bandana",
+        "price": 90,
+        "use": null,
+        "slot": "neck",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "hairbow",
+        "name": "Hair bow",
+        "price": 90,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "bowtie",
+        "name": "Bow tie",
+        "price": 100,
+        "use": null,
+        "slot": "neck",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "scarf",
+        "name": "Scarf",
+        "price": 110,
+        "use": null,
+        "slot": "neck",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "partyhat",
+        "name": "Party hat",
+        "price": 120,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "hat",
+        "name": "Beanie",
+        "price": 140,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "flowers",
+        "name": "Flower crown",
+        "price": 160,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "sunglasses",
+        "name": "Sunglasses",
+        "price": 180,
+        "use": null,
+        "slot": "face",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "headphones",
+        "name": "Headphones",
+        "price": 200,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "wizard",
+        "name": "Wizard hat",
+        "price": 260,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      },
+      {
+        "id": "crown",
+        "name": "Crown",
+        "price": 500,
+        "use": null,
+        "slot": "head",
+        "fun": null,
+        "xp": null
+      }
+    ]
+  },
+  "rules": {
+    "unlocks": {
+      "blink": 2,
+      "come": 3,
+      "gift": 4,
+      "music_nap": 5,
+      "highfive": 6,
+      "greet": 7,
+      "follow": 8,
+      "golden": 9,
+      "best_friends": 10
+    },
+    "laser": {
+      "seconds": 30,
+      "hit_radius": 0.45,
+      "combo_cards": 3,
+      "combo_mult": 2
+    }
+  },
+  "debug": false
 }

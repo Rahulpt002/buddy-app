@@ -1,0 +1,138 @@
+# Desk pet: every number in one place. The agent re-reads this file when it changes
+# (within a few seconds), so you can tune while it runs. Times are real time.
+
+[needs]                      # per second
+hunger_awake = 0.007         # fed -> hungry in about 2.7 h
+hunger_asleep = 0.00233
+energy_awake = 0.00333       # rested -> sleepy in about 6 h
+energy_nap = 0.075           # a nap takes about 20 min
+fun_awake = 0.00667          # played -> bored in about 2 h
+fun_asleep = 0.00133
+annoy_decay = 0.087          # a sulk wears off in a few minutes
+sad_after_min = 20           # bored and nobody around for this long
+item_ttl_s = 120             # food no screen's cat came for gets eaten anyway
+gap_s = 60                   # agent stopped / Mac asleep longer than this = the cat napped
+gap_max_h = 8
+wake_at = 100
+away_hunger_cap = 90         # nobody watching: hunger stops at "hungry" (angry starts at 97)
+
+[earn]                       # coins per event, and how many can pay per day (0 = no cap)
+focus = { coins = 10, daily = 8 }
+commit = { coins = 2, daily = 20 }
+print = { coins = 15, daily = 0 }
+first_feed = { coins = 3, daily = 1 }
+gift_min = 1                 # bond level "gift": once a day
+gift_max = 5
+golden_gift = 25             # bond level "golden": once a week
+
+[xp]                         # bond XP (never goes down)
+treat = 2
+pet = 1
+pet_daily = 25               # XP from petting stops here each day
+play_per_min = 2
+quest = 10
+laser_round = 3
+highfive = 1
+highfive_daily = 5
+# XP needed to reach levels 1..10
+levels = [0, 20, 50, 90, 140, 200, 280, 380, 500, 650]
+
+[unlocks]                    # bond level that unlocks each behaviour
+blink = 2
+come = 3
+gift = 4
+music_nap = 5
+highfive = 6
+greet = 7
+follow = 8
+golden = 9
+best_friends = 10
+
+[food]                       # price in coins; fun and XP when eaten (all fill it up)
+kibble = { name = "Kibble", price = 0, fun = 10, xp = 4 }
+milk = { name = "Cat milk", price = 10, fun = 14, xp = 5 }          # served in a saucer
+tuna = { name = "Tuna", price = 15, fun = 20, xp = 8 }
+cheese = { name = "Cheese nibbles", price = 18, fun = 20, xp = 8 }
+sardines = { name = "Sardines", price = 20, fun = 22, xp = 9 }
+chicken = { name = "Chicken", price = 25, fun = 30, xp = 12 }
+salmon = { name = "Salmon", price = 30, fun = 32, xp = 13 }
+turkey = { name = "Turkey", price = 30, fun = 32, xp = 13 }
+shrimp = { name = "Shrimp", price = 35, fun = 35, xp = 14 }
+beef = { name = "Beef", price = 40, fun = 38, xp = 16 }
+crab = { name = "Crab", price = 45, fun = 40, xp = 17 }
+sushi = { name = "Sushi feast", price = 60, fun = 45, xp = 20 }
+
+[toys]                       # use: roll (batted along) | pounce (stalked and pounced) | hide (sat in)
+spring = { name = "Spring", price = 40, use = "pounce" }
+crinkle = { name = "Crinkle ball", price = 45, use = "roll" }
+bellball = { name = "Bell ball", price = 50, use = "roll" }
+yarn = { name = "Yarn ball", price = 60, use = "roll" }
+wand = { name = "Feather wand", price = 70, use = "pounce" }
+fish = { name = "Fish plush", price = 75, use = "pounce" }
+bag = { name = "Paper bag", price = 80, use = "hide" }
+mouse = { name = "Toy mouse", price = 90, use = "pounce" }
+treatball = { name = "Treat ball", price = 95, use = "roll" }
+catnip = { name = "Catnip pillow", price = 110, use = "pounce" }
+box = { name = "Cardboard box", price = 120, use = "hide" }
+tunnel = { name = "Play tunnel", price = 160, use = "hide" }
+
+[furniture]                  # use: nap | scratch | sit | climb (its top is a ledge)
+scratcher = { name = "Flat scratcher", price = 90, use = "scratch" }
+cushion = { name = "Cushion", price = 120, use = "nap" }
+bed = { name = "Bed", price = 150, use = "nap" }
+grass = { name = "Cat grass pot", price = 160, use = "sit" }
+post = { name = "Scratching post", price = 200, use = "climb" }
+shelf = { name = "Wall shelf", price = 220, use = "sit" }
+heatpad = { name = "Heated pad", price = 260, use = "nap" }
+hammock = { name = "Hammock", price = 280, use = "nap" }
+perch = { name = "Window perch", price = 300, use = "sit" }
+igloo = { name = "Igloo bed", price = 340, use = "nap" }
+aquarium = { name = "Aquarium", price = 380, use = "sit" }
+tree = { name = "Cat tree", price = 450, use = "climb" }
+
+[accessories]                # slot: head | neck | face (one worn at a time)
+collar = { name = "Collar", price = 80, slot = "neck" }
+bandana = { name = "Bandana", price = 90, slot = "neck" }
+hairbow = { name = "Hair bow", price = 90, slot = "head" }
+bowtie = { name = "Bow tie", price = 100, slot = "neck" }
+scarf = { name = "Scarf", price = 110, slot = "neck" }
+partyhat = { name = "Party hat", price = 120, slot = "head" }
+hat = { name = "Beanie", price = 140, slot = "head" }
+flowers = { name = "Flower crown", price = 160, slot = "head" }
+sunglasses = { name = "Sunglasses", price = 180, slot = "face" }
+headphones = { name = "Headphones", price = 200, slot = "head" }
+wizard = { name = "Wizard hat", price = 260, slot = "head" }
+crown = { name = "Crown", price = 500, slot = "head" }
+
+[laser]                      # laser chase mini-game
+seconds = 30
+energy_cost = 12
+min_energy = 25
+points_per_coin = 2
+max_coins = 10
+paid_rounds = 3              # per day
+max_score = 60               # anything above is treated as this
+hit_radius = 0.45            # in cat widths
+combo_cards = 3
+combo_mult = 2
+
+[quests]
+per_day = 3
+coins = 10
+all_bonus = 15
+# kind: feed | treat | pet | play (seconds) | focus | laser (best score today)
+pool = [
+  { id = "feed2", kind = "feed", goal = 2, text = "Feed {name} twice" },
+  { id = "treat2", kind = "treat", goal = 2, text = "Give {name} 2 treats" },
+  { id = "pet5", kind = "pet", goal = 5, text = "Pet {name} 5 times" },
+  { id = "pet10", kind = "pet", goal = 10, text = "Pet {name} 10 times" },
+  { id = "play60", kind = "play", goal = 60, text = "Play for a minute" },
+  { id = "play180", kind = "play", goal = 180, text = "Play for 3 minutes" },
+  { id = "focus2", kind = "focus", goal = 2, text = "Finish 2 focus sessions" },
+  { id = "focus4", kind = "focus", goal = 4, text = "Finish 4 focus sessions" },
+  { id = "laser10", kind = "laser", goal = 10, text = "Score 10 in laser chase" },
+  { id = "laser20", kind = "laser", goal = 20, text = "Score 20 in laser chase" },
+]
+
+[streak]                     # days with at least one feed and one play
+rewards = [{ days = 7, coins = 30 }, { days = 30, coins = 100 }]

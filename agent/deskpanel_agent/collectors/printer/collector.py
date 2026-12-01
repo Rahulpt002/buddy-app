@@ -30,8 +30,12 @@ class PrinterCollector(BaseProvider):
         clock: Callable[[], float] = time.monotonic,
         offline_after: float = OFFLINE_AFTER,
         min_interval: float = 1.0,
+        on_finished: Callable[[str, str], Any] | None = None,
     ) -> None:
         super().__init__()
+        # desk pet: on_finished(job_id, job name) when a print completes (printing -> finished)
+        self.on_finished = on_finished
+        self._was_printing = False
         cfg = cfg or BambuCfg()
         self.name = cfg.name
         self.clock = clock
@@ -115,10 +119,32 @@ class PrinterCollector(BaseProvider):
 
     def publish_if_changed(self) -> None:
         snap = self.snapshot()
+        self._check_finished(snap)
         dump = snap.model_dump(mode="json") if isinstance(snap, PrinterData) else snap
         if dump != self._last:
             self._last = dump
             self.publish("printer", dump)
+
+    def _check_finished(self, snap: Any) -> None:
+        """A job that we saw printing is now finished: report it once, with Bambu's own job ids."""
+        state = getattr(snap, "state", None)
+        if state == "printing":
+            self._was_printing = True
+            return
+        if state != "finished" or not self._was_printing:
+            if state not in (None, "offline", "paused"):
+                self._was_printing = False
+            return
+        self._was_printing = False
+        raw = getattr(self.backend, "state", {}) or {}
+        ids = [str(raw.get(k)) for k in ("task_id", "subtask_id", "job_id", "gcode_start_time") if raw.get(k) not in (None, "", "0", 0)]
+        job_id = ":".join(ids) or f"{raw.get('subtask_name', 'job')}:{int(time.time())}"
+        name = str(raw.get("subtask_name") or "3D print")
+        if self.on_finished:
+            try:
+                self.on_finished(job_id, name)
+            except Exception:  # noqa: BLE001
+                log.exception("print finished hook failed")
 
     # ---------------------------------------------------------------- actions
 

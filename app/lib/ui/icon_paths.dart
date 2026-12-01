@@ -46,6 +46,7 @@ const iconPaths = <String, String>{
   'clock': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   'pin': '<path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   'check': '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  'close': '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   'hotspot': '<rect x="8" y="9" width="8" height="12.5" rx="1.6"/><path d="M11 19h2M8.6 6.4a4.8 4.8 0 0 1 6.8 0M6.2 4a8.2 8.2 0 0 1 11.6 0"/>',
   'headphones': '<path d="M4 15.5V13a8 8 0 0 1 16 0v2.5"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.6"/>',
   'airplay': '<path d="M6 17H4.5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H18"/><path d="M12 14.5 7.5 20h9z"/>',

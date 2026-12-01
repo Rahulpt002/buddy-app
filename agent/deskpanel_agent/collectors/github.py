@@ -225,6 +225,48 @@ def parse_response(body: Any, today: dt.date, fetched_at: int | None = None) -> 
 # -------------------------------------------------------------------- collector
 
 
+# ------------------------------------------------------------------ today's commits (desk pet coins)
+
+REPOS_TODAY = """
+query($from: DateTime!, $to: DateTime!) {
+  viewer { id contributionsCollection(from: $from, to: $to) {
+    commitContributionsByRepository(maxRepositories: 25) { repository { nameWithOwner } } } }
+}
+"""
+
+
+def commits_query(repos: list[str]) -> tuple[str, dict]:
+    """One request for today's commits by the viewer on each repo's default branch. Repo names go
+    in as variables, never into the query text."""
+    params, parts, vars_ = ["$since: GitTimestamp!", "$id: ID!"], [], {}
+    for i, full in enumerate(repos):
+        owner, _, name = full.partition("/")
+        params += [f"$o{i}: String!", f"$n{i}: String!"]
+        vars_[f"o{i}"], vars_[f"n{i}"] = owner, name
+        parts.append(f"r{i}: repository(owner: $o{i}, name: $n{i}) {{ nameWithOwner defaultBranchRef {{ target {{ "
+                     f"... on Commit {{ history(since: $since, author: {{id: $id}}, first: 50) {{ nodes {{ oid }} }} }} }} }} }}")
+    return f"query({', '.join(params)}) {{ {' '.join(parts)} }}", vars_
+
+
+def parse_repos_today(body: Any) -> tuple[str | None, list[str]]:
+    v = ((body or {}).get("data") or {}).get("viewer") or {}
+    items = ((v.get("contributionsCollection") or {}).get("commitContributionsByRepository")) or []
+    return v.get("id"), [i["repository"]["nameWithOwner"] for i in items if (i.get("repository") or {}).get("nameWithOwner")]
+
+
+def parse_commits(body: Any) -> list[tuple[str, str]]:
+    """[(sha, repo full name)] from commits_query's answer."""
+    out = []
+    for repo in ((body or {}).get("data") or {}).values():
+        if not isinstance(repo, dict):
+            continue
+        target = ((repo.get("defaultBranchRef") or {}).get("target")) or {}
+        for n in ((target.get("history") or {}).get("nodes")) or []:
+            if isinstance(n, dict) and isinstance(n.get("oid"), str):
+                out.append((n["oid"], repo.get("nameWithOwner") or ""))
+    return out
+
+
 def _local_now() -> dt.datetime:
     return dt.datetime.now().astimezone()
 
@@ -239,9 +281,11 @@ class GithubCollector(BaseProvider):
         client: httpx.AsyncClient | None = None,
         interval: float = REFRESH_S,
         clock: Callable[[], dt.datetime] = _local_now,
+        earn: Callable[[str, str, str], int] | None = None,
     ) -> None:
         super().__init__()
         self.store, self.cfg = store, cfg
+        self.earn = earn  # desk pet: earn("commit", sha, reason) pays fish coins once per commit
         self._client = client  # injectable for tests; otherwise one per fetch
         self.interval = interval
         self.clock = clock
@@ -265,7 +309,28 @@ class GithubCollector(BaseProvider):
     async def run(self) -> None:
         while True:
             await self.refresh()
+            if self.earn:
+                await self.pay_commits()
             await asyncio.sleep(self.interval)
+
+    async def pay_commits(self) -> int:
+        """Coins for today's commits by you (each SHA pays once; the pet's ledger caps the day)."""
+        now = self.clock()
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            viewer, repos = parse_repos_today(await self._post(REPOS_TODAY, {
+                "from": midnight.isoformat(timespec="seconds"), "to": now.isoformat(timespec="seconds")}))
+            if not viewer or not repos:
+                return 0
+            q, v = commits_query(repos)
+            commits = parse_commits(await self._post(q, {**v, "since": midnight.isoformat(timespec="seconds"), "id": viewer}))
+        except (GithubError, GithubTransient) as e:
+            log.info("github: couldn't check today's commits (%s)", e)
+            return 0
+        paid = 0
+        for sha, repo in commits:
+            paid += self.earn("commit", sha, f"Commit to {repo.rpartition('/')[2] or 'GitHub'}") if self.earn else 0
+        return paid
 
     def cached(self) -> GithubData | None:
         raw = self.store.get(CACHE_KEY)
@@ -304,8 +369,10 @@ class GithubCollector(BaseProvider):
         """POST the GraphQL query; returns the decoded JSON body. Raises GithubError /
         GithubTransient."""
         frm, to = query_range(now)
-        payload = {"query": QUERY, "variables": {"from": frm.isoformat(timespec="seconds"),
-                                                 "to": to.isoformat(timespec="seconds")}}
+        return await self._post(QUERY, {"from": frm.isoformat(timespec="seconds"), "to": to.isoformat(timespec="seconds")})
+
+    async def _post(self, query: str, variables: dict) -> Any:
+        payload = {"query": query, "variables": variables}
         headers = {"Authorization": f"bearer {self.token}", "User-Agent": "deskpanel-agent",
                    "Accept": "application/json"}
         try:

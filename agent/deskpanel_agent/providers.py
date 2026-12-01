@@ -21,18 +21,26 @@ from .storage import Store
 
 def build_providers(cfg: Config, store: Store | None = None) -> list:
     store = store or Store()
+    pet = PetCollector(store)  # the desk pet; real work pays it fish coins
+    extra = []
+    b = cfg.bambu
+    if b.host and b.serial and b.access_code:  # only for "3D print finished" coins (no page any more)
+        from .collectors.printer.collector import PrinterCollector
+
+        extra.append(PrinterCollector(b, on_finished=lambda job, name: pet.earn("print", job, f"3D print finished: {name}")))
     return [
         SystemCollector(),
         ClaudeCollector(cfg=cfg.claude),
         NetworkCollector(store, cfg.network.ping_host, cfg.network.ping_port),
         MediaCollector(),
         HeadphonesCollector(),
-        PetCollector(store),
+        pet,
         ShortcutsCollector(store, cfg.shortcuts.custom),
-        GithubCollector(store, cfg.github),
+        GithubCollector(store, cfg.github, earn=pet.earn),
         GitlabCollector(store, cfg.gitlab),
         SlackCollector(store, cfg.slack),
         IcsCalendarCollector(cfg.calendar.ics_urls),
         HotspotCollector(store, cfg.hotspot),
         MouseShare(),
+        *extra,
     ]

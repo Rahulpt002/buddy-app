@@ -5,6 +5,7 @@
 //   SCREENS=1 ONLY=glow flutter test test/screens_test.dart        # one skin
 //   SCREENS=1 ONLY=glow PAGE=music flutter test test/screens_test.dart
 //   NAV=bottom ...            # bottom nav bar instead of the rail (slate/expressive/blueprint)
+//   TAPTEXT=Shop ...          # tap a text first (here: the Pet tab's Shop section)
 //   FIXTURES=/some/dir ...    # other fixture JSONs, e.g. live agent data
 //
 // Output: build/screens/<skin>-<page>.png (2x).
@@ -22,6 +23,7 @@ import 'package:deskpanel/core/settings.dart';
 import 'package:deskpanel/ui/screens/mouse_arrange_screen.dart';
 import 'package:deskpanel/ui/icons.dart';
 import 'package:deskpanel/ui/pages/kit.dart';
+import 'package:deskpanel/ui/pet/pet_engine.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -54,6 +56,12 @@ class FakeAgent extends AgentController {
           {'x': 0, 'y': 0, 'w': 2560, 'h': 1440, 'mm_w': 591.1, 'mm_h': 329.5, 'main': true, 'builtin': false},
         ],
       });
+    }
+    if (action == 'pet.game.start') return const ActionResult(true, result: {'round': 'shot', 'seconds': 30});
+    if (action == 'pet.game.finish') {
+      final score = ((params['score'] as num?) ?? 0).toInt();
+      return ActionResult(true, result: {'coins': (score ~/ 2).clamp(0, 10), 'score': score, 'best': 18, 'new_best': false,
+          'paid_round': true});
     }
     return const ActionResult(true);
   }
@@ -202,6 +210,41 @@ void main() {
           await tester.pump(); // starts the animations
           for (var i = 0; i < 6; i++) {
             await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+        // TAPTEXT=<text>: tap that text first (e.g. TAPTEXT=Shop opens the Pet tab's shop).
+        final tapText = Platform.environment['TAPTEXT'];
+        if (tapText != null) {
+          for (final text in tapText.split(',')) {  // e.g. TAPTEXT=Shop,Toys
+            await tester.tap(find.text(text).first);
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+        }
+        // LASER=play|result (with TAPTEXT='Laser chase'): a round with a few pounces scored, or its result.
+        final laser = Platform.environment['LASER'];
+        if (laser != null) {
+          final e = ProviderScope.containerOf(tester.element(find.byType(DeskPanelHome))).read(petEngineProvider);
+          final cards = e.cardRects.take(3).toList();
+          for (final r in [...cards, cards[1]]) {
+            e
+              ..px = r.center.dx
+              ..py = r.center.dy
+              ..dir = 1
+              ..x = r.center.dx - e.cw * .3
+              ..y = r.center.dy + e.ch * .3;
+            e.debugScorePounce();
+          }
+          e.pointer(Offset(cards[1].center.dx, cards[1].top - 20));
+          for (var i = 0; i < 12; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          if (laser == 'result') {
+            await e.finishRound();
+            for (var i = 0; i < 4; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
           }
         }
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

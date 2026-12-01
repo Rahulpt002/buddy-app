@@ -129,7 +129,13 @@ void main() {
     };
     rebaseFixtures(data, (jsonDecode(File('$dir/_meta.json').readAsStringSync()) as Json)['generated_at'] as int,
         DateTime.now());
-    final pet = data.remove('pet')!..['bowl'] = null;
+    // a calm cat: no mood change, gift or food to interrupt the climb below
+    final pet = data.remove('pet')!
+      ..['bowl'] = null
+      ..['mood'] = 'content'
+      ..['happy_until'] = 0
+      ..['gift_ready'] = null
+      ..['events'] = <Object>[];
     SharedPreferences.setMockInitialValues({
       'settings.v1': jsonEncode(const AppSettings(skin: SkinId.liquid, idleDimMin: 0, saverMin: 0).toJson()),
     });

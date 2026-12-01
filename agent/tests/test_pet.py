@@ -3,9 +3,8 @@ import asyncio
 
 import pytest
 
-from deskpanel_agent.collectors.pet import (
-    GAP_MAX_S, HUNGER_AWAKE, PetBrain, PetCollector, clean_name,
-)
+from deskpanel_agent.collectors.pet import PetBrain, PetCollector, clean_name
+from deskpanel_agent.game.tuning import Tuning
 from deskpanel_agent.hub import ActionError, Hub
 from deskpanel_agent.protocol import PetData
 from deskpanel_agent.storage import Store
@@ -19,9 +18,15 @@ class Clock:
         return self.t
 
 
+T = Tuning()
+HUNGER_AWAKE = T["needs"]["hunger_awake"]
+GAP_MAX_S = T["needs"]["gap_max_h"] * 3600
+
+
 def brain(**kw):
     c = Clock()
     b = PetBrain(c)
+    b.watched = True
     for k, v in kw.items():
         setattr(b, k, v)
     b.mood = b.compute_mood(c.t)
@@ -54,10 +59,11 @@ def test_needs_run_in_real_time():
 
 
 def test_gap_counts_as_a_nap_and_is_capped():
-    b, c = brain(energy=30.0, bond=50.0)
+    b, c = brain(energy=30.0)
+    xp = b.game.xp
     c.t += 3 * 24 * 3600  # agent off for 3 days
     b.advance()
-    assert b.bond == 50.0  # no bond loss while nobody could look after it
+    assert b.game.xp == xp  # bond never drops
     assert b.energy == 100.0
     assert b.hunger <= 26 + GAP_MAX_S * 0.0024
 
@@ -104,9 +110,9 @@ def test_treat_limit():
 
 def test_events():
     b, c = brain()
-    bond = b.bond
+    xp = b.game.xp
     b.event("stroke", {"first": True})
-    assert b.bond > bond and b.mood == "happy" and b.diary[0]["text"] == "Got some pets"
+    assert b.game.xp > xp and b.mood == "happy" and b.diary[0]["text"] == "Got some pets"
     b.event("overstim", {})
     assert b.mood == "angry"
     b.event("sleep", {"warm": True})

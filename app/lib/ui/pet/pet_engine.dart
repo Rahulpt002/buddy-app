@@ -10,12 +10,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/conn/controller.dart';
 import '../../core/data/topics.dart';
 import '../../core/proto/models.dart';
+import '../../core/settings.dart';
 import '../../core/timer.dart';
 import 'cat_art.dart';
+import 'laser_score.dart';
+import 'pet_ledges.dart' show readingOrder;
 
 const petMoods = {
   'happy': 'Happy', 'playful': 'Playful', 'content': 'Content', 'hungry': 'Hungry', 'sleepy': 'Sleepy',
@@ -28,17 +32,31 @@ const petLines = {
 const petBondNames = [
   'Stranger', 'Wary', 'Curious', 'Warming up', 'Friendly', 'Trusting', 'Attached', 'Lap cat', 'Shadow', 'Best friends',
 ];
+/// What each bond unlock does, for the level-up toast.
+const petUnlockText = {
+  'blink': 'Slow-blinks when you pet it',
+  'come': 'Always comes when called',
+  'gift': 'Brings you a gift every day',
+  'music_nap': 'Naps on the Music widget',
+  'highfive': 'High five: tap its raised paw',
+  'greet': 'Greets you when the app opens',
+  'follow': 'Follows your finger between widgets',
+  'golden': 'Brings a golden gift every week',
+  'best_friends': 'Best friends!',
+};
+
 const _expr = {
   'happy': CatExpr.happy, 'playful': CatExpr.wide, 'content': CatExpr.neutral, 'hungry': CatExpr.neutral,
   'sleepy': CatExpr.neutral, 'sad': CatExpr.sad, 'angry': CatExpr.angry,
 };
 
 /// The portrait's look for a mood (concept `needs()`, the `[data-portrait]` cat).
-CatLook petPortraitLook(String mood, bool asleep) => CatLook(
+CatLook petPortraitLook(String mood, bool asleep, {String? wear}) => CatLook(
       pose: asleep || mood == 'sad' ? CatPose.loaf : CatPose.sit,
       expr: asleep ? CatExpr.sleep : _expr[mood] ?? CatExpr.neutral,
       mood: mood,
       flags: {if (mood == 'angry') 'away', if (asleep) 'breathe'},
+      wear: wear,
     );
 
 double _clamp(double v, double a, double b) => v < a ? a : (v > b ? b : v);
@@ -46,9 +64,44 @@ double _clamp(double v, double a, double b) => v < a ? a : (v > b ? b : v);
 /// A ledge: the walkable top edge of a card ([x1]..[x2] at [y]), with the card's sides.
 class Plat {
   Plat({required this.x1, required this.x2, required this.y, required this.left, required this.right,
-      required this.bottom, this.warm = false, this.bar = false, this.floor = false});
+      required this.bottom, this.warm = false, this.bar = false, this.floor = false, this.music = false,
+      this.card = -1, this.furn});
   final double x1, x2, y, left, right, bottom;
-  final bool warm, bar, floor;
+  final bool warm, bar, floor, music;
+
+  /// The card's reading-order index on this page (-1: the tab bar, the floor, furniture).
+  final int card;
+
+  /// A ledge made by furniture (the scratching post's top platform).
+  final String? furn;
+}
+
+/// A toy out on a ledge: rolling toys get batted along, pounce toys stalked and pounced on,
+/// hiding toys (box, bag, tunnel) sat in. [use] comes from the shop catalog.
+class PetToy {
+  PetToy(this.kind, {required this.x, required this.y, required this.plat, this.use = 'roll'});
+  final String kind; // the item id (yarn, mouse, box, tunnel...)
+  final String use; // roll | pounce | hide
+  double x, y, vx = 0, angle = 0;
+  Plat plat;
+}
+
+/// A furniture item placed on a card of the current page (this screen's placements).
+class PetFurniture {
+  PetFurniture(this.item, {required this.x, required this.y, required this.card, this.plat, this.use = 'sit'});
+  final String item; // the item id (bed, post, perch, hammock...)
+  final String use; // nap | scratch | sit | climb
+  final double x, y;
+  final int card;
+  final Plat? plat;
+}
+
+/// A glass toast under the coin pill ("+10 · Focus session", a level-up).
+class PetToast {
+  PetToast(this.text, {this.coins = 0, this.icon = 'coin', required this.born, required this.id});
+  final String text, icon; // icon: coin | heart
+  final int coins, id;
+  final double born;
 }
 
 /// One queued thing to do (concept step objects).
@@ -57,7 +110,7 @@ class PetStep {
       {this.x, this.y, this.run = false, this.pose = CatPose.stand, this.flags = '', this.expr, this.dur = 0,
       this.face, this.on, this.tick, this.until, this.cleanup, this.end, this.lock = false, this.plat,
       this.grab, this.hop = false, this.fn, this.startled = false, this.vx = 0, this.vy = 0, this.laser = false,
-      this.endsAt = 0, this.cool = 0, this.pounce = false, this.item});
+      this.endsAt = 0, this.cool = 0, this.pounce = false, this.item, this.follow = false});
   final String type; // walk | pose | jump | climb | fall | chase | fn
   double? x, y;
   final bool run;
@@ -82,15 +135,18 @@ class PetStep {
   double cool;
   final bool pounce;
   final PetFood? item; // fetchFood: what it's eating
+  final bool follow; // chase: just following the finger (bond level 8), no pouncing
   // runtime
   double t = 0, x0 = 0, y0 = 0, tT = 1, h = 0, z = 0;
 }
 
 /// A bowl or treat on screen, matched to the laptop's by id.
 class PetFood {
-  PetFood({required this.id, required this.bowl, required this.x, required this.y, this.rest = false, this.plat});
+  PetFood({required this.id, required this.bowl, required this.x, required this.y, this.rest = false, this.plat,
+      this.food = 'kibble'});
   final int id;
   final bool bowl;
+  final String food; // kibble | tuna | chicken
   double x, y, vy = 0, fill = 1;
   bool rest;
   Plat? plat;
@@ -108,6 +164,31 @@ class PetBubble {
   final String text;
   final String? icon, btn, act;
   final int serial;
+}
+
+/// A laser chase round in progress (Pet tab mini-game).
+class LaserRound {
+  LaserRound(this.id, this.endsAt, this.score);
+  final String id;
+
+  /// ms on the engine clock.
+  final double endsAt;
+  final LaserScore score;
+
+  /// When the last pounce landed and what it won (0 = a miss), for the bar's flash.
+  double lastAt = -1e9;
+  int lastPts = 0;
+
+  /// The widget the dot was over when the pounce in flight launched (null = none in flight).
+  Object? aimedAt;
+}
+
+/// What the laptop said when a round ended.
+class LaserResult {
+  const LaserResult({required this.score, this.coins = 0, this.best = 0, this.newBest = false,
+      this.paidRound = true, this.failed = false});
+  final int score, coins, best;
+  final bool newBest, paidRound, failed;
 }
 
 class PetEngine extends ChangeNotifier {
@@ -171,10 +252,205 @@ class PetEngine extends ChangeNotifier {
   bool laserOn = false;
   double laserUntil = 0;
 
+  // ------------------------------------------------------------- laser chase (mini-game)
+
+  LaserRound? round;
+  LaserResult? result;
+  double resultUntil = 0;
+  bool _starting = false;
+
+  /// Seconds left in the round (0 when none).
+  double get roundLeft => round == null ? 0 : math.max(0, (round!.endsAt - now()) / 1000);
+
+  /// Starts a round on the laptop (it takes some energy). Returns why it couldn't, or null.
+  Future<String?> startRound() async {
+    if (round != null || _starting) return null;
+    _starting = true;
+    final r = await ref.read(agentProvider.notifier).request('pet.game.start', {'game': 'laser'});
+    _starting = false;
+    if (!r.ok) return r.message ?? 'The laptop couldn’t start a round';
+    final rules = data?.laserRules;
+    final secs = ((r.result['seconds'] as num?) ?? rules?.seconds ?? 30).toDouble();
+    round = LaserRound('${r.result['round']}', now() + secs * 1000,
+        LaserScore(comboCards: rules?.comboCards ?? 3, mult: rules?.comboMult ?? 2, hitRadius: rules?.hitRadius ?? .45));
+    result = null;
+    laserOn = true;
+    laserUntil = round!.endsAt + 1000;
+    if (px < 0 || py < 0) {
+      // no finger yet: start the dot in the middle of the screen
+      px = W / 2;
+      py = H * .45;
+      pt = now();
+    }
+    hush();
+    wakeUp();
+    interrupt();
+    chase(secs, true);
+    status.value++;
+    notifyListeners();
+    return null;
+  }
+
+  /// Ends the round (time up or Stop) and asks the laptop for the coins.
+  Future<void> finishRound() async {
+    final r = round;
+    if (r == null) return;
+    round = null;
+    laserOn = false;
+    interrupt();
+    status.value++;
+    final score = r.score.score;
+    final res = await ref.read(agentProvider.notifier).request('pet.game.finish', {'game': 'laser', 'round': r.id, 'score': score});
+    int n(String k) => ((res.result[k] as num?) ?? 0).toInt();
+    result = res.ok
+        ? LaserResult(score: n('score'), coins: n('coins'), best: n('best'), newBest: res.result['new_best'] == true,
+            paidRound: res.result['paid_round'] != false)
+        : LaserResult(score: score, failed: true);
+    resultUntil = now() + 4000;
+    if (res.ok && result!.newBest) emote('heart', 3);
+    status.value++;
+    notifyListeners();
+  }
+
+  void closeResult() {
+    result = null;
+    status.value++;
+    notifyListeners();
+  }
+
+  /// The widget a hit happened over (combo needs different ones): the card under the dot, else
+  /// the ledge below it (tab bar, floor).
+  Object _hitLedge(Offset dot) {
+    for (var i = 0; i < cardRects.length; i++) {
+      if (cardRects[i].inflate(8).contains(dot)) return 'card$i';
+    }
+    final p = platUnder(dot.dx, dot.dy);
+    return p.floor ? 'floor' : (p.bar ? 'bar' : '${p.y.round()}:${p.x1.round()}');
+  }
+
+  /// Tests: score a pounce landing where the cat is now.
+  /// [aimedAt]: the widget the dot was over at launch (null = not tracked). Afterwards a pounce
+  /// already in flight can't score against the positions the test set up.
+  @visibleForTesting
+  void debugScorePounce({Object? aimedAt}) {
+    final r = round;
+    if (r == null) return;
+    r.aimedAt = aimedAt;
+    _scorePounce();
+    r.aimedAt = const Object();
+  }
+
+  /// The widget a pounce would be scored over ([_hitLedge]), for tests.
+  @visibleForTesting
+  Object debugHitLedge(Offset dot) => _hitLedge(dot);
+
+  /// A pounce just landed during a round: did the paws come down on the dot?
+  void _scorePounce() {
+    final r = round;
+    if (r == null) return;
+    final strike = Offset(x + dir * cw * .3, y - ch * .3), dot = Offset(px, py);
+    final ledge = _hitLedge(dot), aimed = r.aimedAt;
+    r.aimedAt = null;
+    // The dot jumped to another widget while the cat was in the air: that pounce doesn't count
+    // either way (moving it along the same widget mid-pounce is still a miss).
+    if (aimed != null && aimed != ledge) return;
+    final hit = r.score.isHit(strike, dot, cw);
+    final pts = r.score.pounce(hit: hit, ledge: ledge);
+    r
+      ..lastAt = now()
+      ..lastPts = pts;
+    emote(hit ? '+$pts' : 'miss');
+    status.value++;
+  }
+
   PetBubble? bubble;
   double _bubbleUntil = 0;
   int _bubbleSerial = 0;
   final emotes = <PetEmote>[];
+
+  // ------------------------------------------------------------- the game (coins, toys, furniture)
+
+  /// The page the shell shows (furniture is placed per page).
+  String page = 'home';
+  final toasts = <PetToast>[];
+  int _toastSerial = 0;
+
+  /// The top bar's coin pill, in layer coordinates (coin toasts sit under it).
+  Rect? coinRect;
+
+  /// Top-bar controls in layer coordinates: the cat doesn't settle over them, and while it
+  /// covers one, taps go to the control.
+  List<Rect> avoid = const [];
+
+  /// Would the cat, standing at (x, y), cover a control?
+  bool blocks(double x, double y) {
+    final body = Rect.fromLTRB(x - cw * .45, y - ch * .95, x + cw * .45, y);
+    return avoid.any((r) => r.overlaps(body));
+  }
+
+  /// The spot on [p] nearest the cat that's clear of the controls (null if there's none).
+  double? _clearNear(Plat p) {
+    final step = cw / 4;
+    for (var k = 1; k <= 60; k++) {
+      for (final dx in [k * step, -k * step]) {
+        final nx = x + dx;
+        if (nx >= p.x1 && nx <= p.x2 && !blocks(nx, p.y)) return nx;
+      }
+    }
+    return null;
+  }
+
+  /// A random spot on [p] clear of the controls (any spot if there's none).
+  double spot(Plat p) {
+    for (var i = 0; i < 12; i++) {
+      final x = rand(p.x1, p.x2);
+      if (!blocks(x, p.y)) return x;
+    }
+    return rand(p.x1, p.x2);
+  }
+
+  /// This page's cards (tab bar excluded) in reading order: furniture's card keys.
+  List<Rect> cardRects = [];
+  List<PetFurniture> furniture = [];
+  PetToy? toy;
+  bool inBox = false, carrying = false, _greeted = false;
+
+  /// The furniture the cat is in or on right now (sleeping in the bed, sitting on the shelf...).
+  PetFurniture? seat;
+
+  /// In a bed-like piece whose front layer goes over the cat.
+  bool get inBed => seat != null && propLayered.contains(seat!.item);
+
+  /// How far above the ledge the cat is drawn: sitting in a box, lying on a cushion, on a shelf.
+  double get lift {
+    final t = toy;
+    if (inBox && t != null) return t.kind == 'tunnel' ? (propSeats['tunnel'] ?? 6) * u : (propSizes[t.kind]?.height ?? 64) * u * .3;
+    final f = seat;
+    return f == null ? 0 : (propSeats[f.item] ?? 0) * u;
+  }
+
+  /// The furniture being placed: where it is (the finger drags it; ✓ places it on the card
+  /// under it, ✗ cancels). Lifting the finger never places anything.
+  Offset? ghost;
+  double _giftAgainAt = 0;
+
+  /// Furniture being placed (dragged with the finger), and whether it was already placed.
+  String? placing;
+  bool placingMove = false;
+  double _playSecs = 0;
+  bool _react = false, _celebrate = false;
+  int? _seenEvent;
+  bool _seenLoaded = false;
+
+  SharedPreferences? get _prefs {
+    try {
+      return ref.read(prefsProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool has(String unlock) => data?.has(unlock) ?? false;
 
   double _play = 0, _playSent = 0, _needsAt = 0;
   int? _sessions;
@@ -194,9 +470,13 @@ class PetEngine extends ChangeNotifier {
 
   void _flushPlay({bool force = false}) {
     final t = now();
-    if (_play < .5 || (!force && t - _playSent < 5000)) return;
-    _send('play', {'fun': double.parse(math.min(30.0, _play).toStringAsFixed(1))});
+    if ((_play < .5 && _playSecs < 1) || (!force && t - _playSent < 5000)) return;
+    _send('play', {
+      'fun': double.parse(math.min(30.0, _play).toStringAsFixed(1)),
+      'secs': _playSecs.round(),
+    });
     _play = 0;
+    _playSecs = 0;
     _playSent = t;
   }
 
@@ -207,8 +487,54 @@ class PetEngine extends ChangeNotifier {
     data = d;
     if (was == null || was.settings.size != d.settings.size || was.settings.show != d.settings.show) _sig = '';
     _syncFood(d);
+    _events(d);
+    if (d.giftReady == null && carrying) {
+      carrying = false;
+      if (sticky == 'gift') hush();
+    }
     status.value++;
   }
+
+  /// New coins, level-ups and gifts: a toast each, and one reaction from the cat. The newest
+  /// handled id is remembered, so a screen never celebrates the same thing twice.
+  void _events(PetData d) {
+    final prefs = _prefs;
+    if (!_seenLoaded) {
+      _seenLoaded = true;
+      _seenEvent = prefs?.getInt('pet.seenEvent');
+    }
+    final top = d.events.fold<int>(0, (m, e) => math.max(m, e.id));
+    if (_seenEvent == null) {
+      // First time this screen sees the cat: everything so far is old news.
+      _seenEvent = top;
+      prefs?.setInt('pet.seenEvent', top);
+      return;
+    }
+    final fresh = d.events.where((e) => e.id > _seenEvent!).toList()..sort((a, b) => a.id.compareTo(b.id));
+    if (fresh.isEmpty) return;
+    _seenEvent = top;
+    prefs?.setInt('pet.seenEvent', top);
+    final t = now();
+    // Several at once arrive one after another.
+    double next() => toasts.isEmpty ? t : math.max(t, toasts.last.born + 700);
+    for (final e in fresh) {
+      if (e.type == 'level') {
+        final what = petUnlockText[e.unlock];
+        toasts.add(PetToast('Bond level ${e.level ?? d.level}${what == null ? '' : ' · $what'}',
+            icon: 'heart', born: next(), id: ++_toastSerial));
+        _celebrate = true;
+      } else if (e.coins > 0) {
+        toasts.add(PetToast(e.text, coins: e.coins, born: next(), id: ++_toastSerial));
+        _react = true;
+      }
+    }
+    while (toasts.length > 4) {
+      toasts.removeAt(0);
+    }
+  }
+
+  /// Toasts last 3.4 s; a queue of them shows up to 3 at once.
+  static const toastMs = 3400.0;
 
   bool _targets(PetFood f) => cur?.item == f || steps.any((s) => s.item == f);
 
@@ -222,7 +548,7 @@ class PetEngine extends ChangeNotifier {
       final p = plat != null && !plat!.bar ? plat! : floorP!;
       final side = x < (p.x1 + p.x2) / 2 ? 1 : -1;
       final bx = _clamp(plat == p ? x + side * cw * 1.1 : (p.x1 + p.x2) / 2, p.x1 + 20, p.x2 - 20);
-      bowl = PetFood(id: b.id, bowl: true, x: bx, y: p.y, rest: true, plat: p);
+      bowl = PetFood(id: b.id, bowl: true, x: bx, y: p.y, rest: true, plat: p, food: b.food);
       hush();
       wakeUp();
       interrupt();
@@ -251,7 +577,8 @@ class PetEngine extends ChangeNotifier {
       pose: pose,
       expr: expr ?? _expr[mood] ?? CatExpr.neutral,
       mood: mood,
-      flags: flags.isEmpty ? const {} : flags.split(' ').where((f) => f.isNotEmpty).toSet(),
+      flags: {...flags.split(' ').where((f) => f.isNotEmpty), if (carrying) 'carry'},
+      wear: data?.wearing,
     );
     if (l != look) {
       look = l;
@@ -280,24 +607,56 @@ class PetEngine extends ChangeNotifier {
   // ------------------------------------------------------------- ledges
 
   /// The cards' rects in layer coordinates, from the layer, after a layout change.
-  void layout(Size size, List<(Rect, bool warm, bool bar)> cards) {
+  void layout(Size size, List<(Rect, bool warm, bool bar, bool music)> cards) {
     W = size.width;
     H = size.height;
     u = .56 * ({'s': .8, 'm': 1.0, 'l': 1.25}[cfg.size] ?? 1.0);
     cw = 140 * u;
     ch = 110 * u;
+    final pageCards = [for (final c in cards) if (!c.$3) c.$1];
+    final order = readingOrderOf(pageCards);
+    cardRects = List.filled(pageCards.length, Rect.zero);
+    for (var i = 0; i < pageCards.length; i++) {
+      cardRects[order[i]] = pageCards[i];
+    }
     final out = <Plat>[];
-    for (final (r, warm, bar) in cards) {
+    for (final (r, warm, bar, music) in cards) {
       final inset = math.min(16.0, r.width * .1);
       if (r.width < cw * .95 || r.top < ch * .8 || r.top > H - 6) continue;
       out.add(Plat(x1: r.left + inset, x2: r.right - inset, y: r.top, left: r.left, right: r.right,
-          bottom: r.bottom, warm: warm, bar: bar));
+          bottom: r.bottom, warm: warm, bar: bar, music: music, card: bar ? -1 : cardRects.indexOf(r)));
+    }
+    // This screen's furniture on this page.
+    furniture = [];
+    for (final f in data?.placements['phone'] ?? const <PetPlace>[]) {
+      if (f.page != page || f.card < 0 || f.card >= cardRects.length || !(data?.owned.contains(f.item) ?? false)) {
+        continue;
+      }
+      final r = cardRects[f.card];
+      final fx = r.left + _clamp(f.fx, .08, .92) * r.width;
+      final p = out.where((q) => q.card == f.card).firstOrNull;
+      final use = data?.catalog.useOf(f.item) ?? 'sit';
+      furniture.add(PetFurniture(f.item, x: fx, y: r.top, card: f.card, plat: p, use: use));
+      if (use == 'climb') {
+        // its top platform (the post's, the cat tree's) is a small ledge of its own...
+        final top = r.top - (propSeats[f.item] ?? propSizes[f.item]?.height ?? 118) * u;
+        final half = (f.item == 'tree' ? 26.0 : 2.0) * u;
+        // ...with the same headroom rule as cards: on a top-row card it'd be off the screen
+        if (top >= ch * .8) {
+          out.add(Plat(x1: fx - half, x2: fx + half, y: top, left: fx - (propSizes[f.item]?.width ?? 40) / 2 * u,
+              right: fx + (propSizes[f.item]?.width ?? 40) / 2 * u, bottom: r.top, furn: f.item));
+        }
+      }
     }
     floorP = Plat(x1: cw * .4, x2: W - cw * .4, y: H - 3, left: 0, right: W, bottom: H, floor: true);
     out.add(floorP!);
     plats = out;
     _relayout();
+    _seedGhost();
   }
+
+  /// Reading order of [rects] (rows top to bottom, then left to right): index per rect.
+  static List<int> readingOrderOf(List<Rect> rects) => readingOrder(rects);
 
   bool _same(Plat p, double x, double y) => (p.y - y).abs() < 3 && x >= p.x1 - 14 && x <= p.x2 + 14;
 
@@ -387,11 +746,31 @@ class PetEngine extends ChangeNotifier {
     final start = plats.where((p) => !p.floor && !p.bar).toList();
     final p = start.isNotEmpty ? start.first : floorP!;
     plat = p;
-    x = (p.x1 + p.x2) / 2;
+    x = blocks((p.x1 + p.x2) / 2, p.y) ? spot(p) : (p.x1 + p.x2) / 2;
     y = p.y;
     steps = [_sit(1.4), PetStep('pose', pose: CatPose.stand, flags: 'stretch', dur: 1.6)];
     started = true;
     if (data != null) _syncFood(data!);
+    // Bond level 7: says hello when the app opens.
+    if (has('greet') && !_greeted && !(data?.asleep ?? false)) {
+      _greeted = true;
+      final tp = _topNear(W / 2);
+      if (tp != null) go(tp, W / 2);
+      steps.add(_sit(2.6, expr: CatExpr.happy, on: () {
+        say('Mrrp! Welcome back', dur: 2.4);
+        emote('heart', 3);
+      }));
+    }
+  }
+
+  /// The top-row ledge (a card, not the tab bar or furniture) whose span is closest to [tx].
+  Plat? _topNear(double tx) {
+    final cards = plats.where((p) => !p.floor && !p.bar && p.furn == null).toList();
+    if (cards.isEmpty) return null;
+    final topY = cards.map((p) => p.y).reduce(math.min);
+    final row = cards.where((p) => p.y - topY < 12).toList();
+    double d(Plat p) => tx < p.x1 ? p.x1 - tx : (tx > p.x2 ? tx - p.x2 : 0);
+    return row.reduce((a, b) => d(b) < d(a) ? b : a);
   }
 
   // ------------------------------------------------------------- getting around
@@ -439,10 +818,24 @@ class PetEngine extends ChangeNotifier {
 
   // ------------------------------------------------------------- things it does
 
-  PetStep _sit(double dur, {String flags = '', CatExpr? expr, VoidCallback? on}) =>
-      PetStep('pose', pose: CatPose.sit, dur: dur, flags: flags, expr: expr, on: on);
+  PetStep _sit(double dur, {String flags = '', CatExpr? expr, VoidCallback? on, VoidCallback? cleanup}) =>
+      PetStep('pose', pose: CatPose.sit, dur: dur, flags: flags, expr: expr, on: on, cleanup: cleanup);
 
   void idle() {
+    // Bond unlocks and furniture first (each with its own chance), then the concept's idles.
+    final u2 = _rnd;
+    if (has('best_friends') && u2 < .07) {
+      return steps.add(PetStep('pose', pose: CatPose.stand, flags: 'spin', expr: CatExpr.happy, dur: 1.4,
+          on: () => emote('heart', 2)));
+    }
+    if (has('highfive') && (mood == 'content' || mood == 'happy') && u2 < .22) {
+      return steps.add(_sit(4, flags: 'paw', expr: CatExpr.wide));
+    }
+    List<PetFurniture> using(String use) => furniture.where((f) => f.use == use && f.plat != null).toList();
+    final climbs = using('climb'), scratchers = using('scratch'), sits = using('sit');
+    if (climbs.isNotEmpty && _rnd < .22) return _usePost(pick(climbs));
+    if (scratchers.isNotEmpty && _rnd < .2) return _useScratcher(pick(scratchers));
+    if (sits.isNotEmpty && _rnd < .28) return _useSpot(pick(sits));
     final r = _rnd, music = cfg.music && playing && online;
     if (music && r < .3) return steps.add(_sit(rand(3, 5), flags: 'bop', on: () => emote('note', 2)));
     if (r < .34) return steps.add(_sit(rand(2.5, 5)));
@@ -453,7 +846,7 @@ class PetEngine extends ChangeNotifier {
           on: () => emote('heart', 2)));
     }
     final tp = choosePlat();
-    go(tp, rand(tp.x1, tp.x2));
+    go(tp, spot(tp));
     steps.add(_sit(rand(1.5, 3.5)));
   }
 
@@ -473,13 +866,19 @@ class PetEngine extends ChangeNotifier {
   }
 
   void nap() {
-    final warm = plats.where((p) => p.warm).firstOrNull;
-    final tp = warm != null && _rnd < .7 ? warm : choosePlat();
-    go(tp, rand(tp.x1, tp.x2));
+    final beds = furniture.where((f) => f.use == 'nap' && f.plat != null).toList();
+    final spots = plats.where((p) => p.warm || (p.music && has('music_nap'))).toList();
+    final bed = beds.isNotEmpty && _rnd < .8 ? pick(beds) : null;
+    final tp = bed != null ? bed.plat! : (spots.isNotEmpty && _rnd < .7 ? pick(spots) : choosePlat());
+    // the igloo: its head shows in the door
+    final dx = bed == null ? 0.0 : (propCatDx[bed.item] ?? 0) * u;
+    final face = dx != 0 ? 1 : null;
+    go(tp, bed != null ? bed.x + dx : spot(tp));
     steps.addAll([
-      PetStep('pose', pose: CatPose.stand, flags: 'knead', dur: 1.6),
-      PetStep('pose', pose: CatPose.loaf, expr: CatExpr.sleep, flags: 'breathe', dur: 999, lock: true,
+      PetStep('pose', pose: CatPose.stand, flags: 'knead', dur: 1.6, face: face),
+      PetStep('pose', pose: CatPose.loaf, expr: CatExpr.sleep, flags: 'breathe', dur: 999, lock: true, face: face,
           on: () {
+            if (bed != null && (x - bed.x - dx).abs() < cw * .3) seat = bed;
             asleep = true;
             wake = 0;
             hush();
@@ -497,6 +896,7 @@ class PetEngine extends ChangeNotifier {
           end: () => _send('wake'),
           cleanup: () {
             asleep = false;
+            seat = null;
             status.value++;
           }),
       PetStep('pose', pose: CatPose.stand, flags: 'stretch', dur: 1.6),
@@ -532,13 +932,327 @@ class PetEngine extends ChangeNotifier {
     steps.add(PetStep('pose', pose: CatPose.loaf, expr: CatExpr.sad, dur: rand(5, 8), on: () => say('…', dur: 2.5)));
   }
 
+  // ------------------------------------------------------------- toys and furniture
+
+  /// Plays with an owned toy on the current ledge: bats the yarn about, stalks and pounces
+  /// on the mouse, or sits in the box.
+  void playWith(String kind) {
+    final p = plat ?? floorP;
+    if (p == null) return idle();
+    final side = _rnd < .5 ? -1.0 : 1.0;
+    final use = data?.catalog.useOf(kind) ?? 'roll';
+    if (use == 'hide') {
+      final bw = (propSizes[kind]?.width ?? 110) * u;
+      final bx = _clamp(x + side * cw * .9, p.x1 + bw / 2, p.x2 - bw / 2);
+      if (p.x2 - p.x1 < bw) return zoomies();
+      toy = PetToy(kind, x: bx, y: p.y, plat: p, use: use);
+      // the tunnel: it runs in and its head peeks out of the far end
+      final inX = bx + (propCatDx[kind] ?? 0) * u * side;
+      go(p, bx - side * cw * .55);
+      steps.addAll([
+        PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .35, face: side.toInt()),
+        PetStep('jump', x: inX, y: p.y, plat: p, hop: true),
+        PetStep('pose', pose: CatPose.loaf, expr: kind == 'tunnel' ? CatExpr.wide : CatExpr.happy, dur: rand(6, 10),
+            lock: true, face: side.toInt(),
+            on: () {
+              inBox = true;
+              emote('heart');
+            },
+            tick: (dt, c) => _playSecs += dt,
+            cleanup: () => inBox = false),
+        PetStep('jump', x: _clamp(bx + side * cw * .9, p.x1, p.x2), y: p.y, plat: p, hop: true),
+        PetStep('fn', fn: _toyDone),
+      ]);
+      return;
+    }
+    final pounce = use == 'pounce';
+    final tx = _clamp(x + side * cw * (pounce ? 1.4 : .9), p.x1 + 10, p.x2 - 10);
+    toy = PetToy(kind, x: tx, y: p.y, plat: p, use: use);
+    final rounds = pounce ? 2 : 3;
+    for (var i = 0; i < rounds; i++) {
+      steps.add(PetStep('fn', fn: () {
+        final t = toy;
+        if (t == null) return;
+        final s2 = x <= t.x ? 1.0 : -1.0;
+        if (t.use == 'pounce') {
+          steps.insertAll(0, [
+            PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .5, face: s2.toInt()),
+            PetStep('walk', x: t.x - s2 * cw * .6, flags: 'crouch walk', expr: CatExpr.wide),
+            PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .35),
+            PetStep('jump', x: t.x - s2 * cw * .15, y: t.plat.y, plat: t.plat, pounce: true),
+            PetStep('fn', fn: () => _bat(s2)),
+            PetStep('pose', pose: CatPose.stand, expr: CatExpr.wide, dur: .6),
+          ]);
+        } else {
+          steps.insertAll(0, [
+            PetStep('walk', x: t.x - s2 * cw * .35, run: true),
+            PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .3, face: s2.toInt()),
+            PetStep('fn', fn: () => _bat(s2)),
+            PetStep('pose', pose: CatPose.stand, expr: CatExpr.wide, dur: .4),
+          ]);
+        }
+      }));
+    }
+    steps.addAll([PetStep('fn', fn: _toyDone), _sit(2, expr: CatExpr.happy)]);
+  }
+
+  void _bat(double side) {
+    final t = toy;
+    if (t == null) return;
+    // the wand only bobs where it is, the catnip pillow gets a kick and lots of love
+    t.vx = side * cw * (t.kind == 'wand' ? .3 : t.kind == 'catnip' ? rand(1, 1.6) : rand(2.4, 3.8));
+    if (t.kind == 'catnip') {
+      emote('heart', 3);
+    } else {
+      emote(t.use == 'pounce' ? '!' : 'heart');
+    }
+  }
+
+  void _toyDone() {
+    toy = null;
+    inBox = false;
+    _addPlay(4);
+    _flushPlay(force: true);
+  }
+
+  /// Scratches the post (or, now and then, climbs to its top and sits there).
+  void _usePost(PetFurniture post) {
+    final top = plats.where((p) => p.furn == post.item && ((p.x1 + p.x2) / 2 - post.x).abs() < 1).firstOrNull;
+    if (top != null && _rnd < .3) {
+      go(top, post.x);
+      steps.add(_sit(rand(3, 5), expr: CatExpr.happy));
+      return;
+    }
+    final side = x <= post.x ? -1.0 : 1.0;
+    go(post.plat!, post.x + side * cw * .32);
+    steps.add(PetStep('pose', pose: CatPose.stand, flags: 'scratch', expr: CatExpr.happy, dur: rand(2, 3),
+        face: (-side).toInt()));
+  }
+
+  /// Kneads and scratches the flat scratcher, standing on it.
+  void _useScratcher(PetFurniture f) {
+    go(f.plat!, f.x);
+    steps.add(PetStep('pose', pose: CatPose.stand, flags: 'knead', expr: CatExpr.happy, dur: rand(2, 3.2),
+        on: () => seat = (x - f.x).abs() < cw * .3 ? f : null, cleanup: () => seat = null));
+  }
+
+  /// A favourite spot: sits on the perch or the shelf, nibbles the cat grass, watches the fish.
+  void _useSpot(PetFurniture f) {
+    final side = x <= f.x ? -1.0 : 1.0;
+    switch (f.item) {
+      case 'grass':
+        go(f.plat!, f.x + side * cw * .5);
+        steps.add(PetStep('pose', pose: CatPose.stand, flags: 'eat', expr: CatExpr.happy, dur: rand(2.5, 4),
+            face: (-side).toInt(), on: () => emote('heart')));
+      case 'aquarium':
+        go(f.plat!, f.x + side * cw * .7);
+        steps.add(PetStep('pose', pose: CatPose.sit, expr: CatExpr.wide, dur: rand(5, 8), face: (-side).toInt(),
+            tick: (dt, c) {
+              c.z += dt;
+              if (c.z > 2.2) {
+                c.z = 0;
+                emote('!');
+              }
+            }));
+      default: // perch, shelf: up on it
+        go(f.plat!, f.x);
+        steps.add(_sit(rand(4, 7), expr: _rnd < .5 ? CatExpr.happy : CatExpr.neutral, on: () {
+          seat = (x - f.x).abs() < cw * .3 ? f : null;
+          emote('heart');
+        }, cleanup: () => seat = null));
+    }
+  }
+
+  /// Bond level 4 (daily) / 9 (golden, weekly): carries a coin to you and waits to be thanked.
+  void bringGift() {
+    carrying = true;
+    final golden = data?.giftReady == 'golden';
+    final fresh = pInside && now() - pt < 9000;
+    final tp = fresh ? platUnder(px, py) : (_topNear(W / 2) ?? floorP!);
+    final tx = fresh ? px : W / 2;
+    go(tp, tx + (tx > x ? -1 : 1) * cw * .4);
+    steps.add(_sit(3, expr: CatExpr.happy, on: () {
+      say(golden ? 'A golden gift for you' : 'A gift for you', icon: 'heart', btn: 'Take it', act: 'gift', sticky: 'gift');
+      _bubbleUntil = now() + 60000; // waits a minute, then tries again later
+      _giftAgainAt = now() + 120000;
+    }));
+  }
+
+  /// The gift was taken (here or on another screen).
+  void giftTaken() {
+    carrying = false;
+    if (sticky == 'gift') hush();
+    emote('heart', 3);
+    status.value++;
+  }
+
+  /// Bond level 6: the raised paw is up right now.
+  bool get pawUp => cur?.type == 'pose' && (cur?.flags.contains('paw') ?? false);
+
+  void highFive() {
+    interrupt();
+    steps.addAll([
+      _sit(.6, flags: 'highfive', expr: CatExpr.happy, on: () {
+        emote('heart', 2);
+        ref.read(agentProvider.notifier).request('pet.highfive');
+      }),
+      _sit(1.6, expr: CatExpr.happy),
+    ]);
+  }
+
+  // ------------------------------------------------------------- coins and level-ups
+
+  /// Coins landed: a happy hop, then off to the toast (the top-row ledge nearest it).
+  void _coinReaction() {
+    emote('heart');
+    if (asleep || held || (cur?.lock ?? false) || inAir) return;
+    interrupt();
+    final p = plat;
+    steps.add(PetStep('pose', pose: CatPose.stand, expr: CatExpr.happy, dur: .25));
+    if (p != null) steps.add(PetStep('jump', x: x, y: p.y, plat: p, hop: true));
+    final tx = coinRect?.center.dx ?? W - cw;
+    final tp = _topNear(tx);
+    if (tp != null) go(tp, tx);
+    steps.add(_sit(2.5, expr: CatExpr.happy, on: () => emote('heart', 2)));
+  }
+
+  /// A new bond level: hops and a burst of hearts, once.
+  void _levelUp() {
+    emote('heart', 8);
+    if (asleep || held || (cur?.lock ?? false) || inAir) return;
+    interrupt();
+    final p = plat;
+    steps.add(PetStep('pose', pose: CatPose.stand, expr: CatExpr.happy, dur: .2));
+    if (p != null) {
+      steps.addAll([
+        PetStep('jump', x: x, y: p.y, plat: p, hop: true),
+        PetStep('jump', x: x, y: p.y, plat: p, hop: true),
+      ]);
+    }
+    steps.add(_sit(2.4, expr: CatExpr.happy, on: () => emote('heart', 3)));
+  }
+
+  // ------------------------------------------------------------- placing furniture
+
+  /// The page placing starts on (the item appears once that page is showing).
+  String? _placeOn;
+
+  /// [onPage]: the page to start on (the Shop sends you Home, or to where the item already is).
+  void startPlacing(String item, {bool move = false, String? onPage}) {
+    placing = item;
+    placingMove = move;
+    ghost = null;
+    _placeOn = onPage ?? page;
+    _seedGhost();
+    status.value++;
+  }
+
+  /// Puts the item being placed on screen once its page is showing: where it already is (moving
+  /// it), else on the lowest widget (clear of the hint banner), else mid-screen.
+  void _seedGhost() {
+    final item = placing;
+    if (item == null || ghost != null || page != _placeOn || W <= 0) return;
+    final placed = placingMove ? furniture.where((f) => f.item == item).firstOrNull : null;
+    if (placed != null) {
+      ghost = Offset(placed.x, placed.y + 4);
+    } else if (cardRects.isNotEmpty) {
+      final r = cardRects.reduce((a, b) => b.top > a.top || (b.top == a.top && b.width > a.width) ? b : a);
+      ghost = Offset(r.center.dx, r.top + 4);
+    } else {
+      ghost = Offset(W / 2, H * .55);
+    }
+  }
+
+  void stopPlacing() {
+    ghost = null;
+    _placeOn = null;
+    placing = null;
+    placingMove = false;
+    status.value++;
+  }
+
+  /// Where a drop at [p] lands: the card (reading order) whose top part is under it, and the
+  /// x fraction across that card. Null when it isn't over a card.
+  /// Anywhere over a card (or just above its top edge) counts; the item always goes on that
+  /// card's top edge. Overlapping candidates: the card containing the point wins, then the
+  /// nearest top edge.
+  (int, double)? dropTarget(Offset p) {
+    int? best;
+    var bestScore = double.infinity;
+    for (var i = 0; i < cardRects.length; i++) {
+      final r = cardRects[i];
+      if (p.dx < r.left || p.dx > r.right || p.dy < r.top - 40 || p.dy > r.bottom) continue;
+      final score = (r.contains(p) ? 0 : 1e6) + (p.dy - r.top).abs();
+      if (score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    if (best == null) return null;
+    final r = cardRects[best];
+    return (best, ((p.dx - r.left) / r.width).clamp(0.0, 1.0));
+  }
+
+  /// The card (and x fraction) the item being placed would go on, if it can go there.
+  (int, double)? get ghostTarget {
+    final g = ghost, item = placing;
+    if (g == null || item == null) return null;
+    final t = dropTarget(g);
+    if (t == null || coversControls(item, t.$1, t.$2)) return null;
+    return t;
+  }
+
+  /// Where the item being placed is drawn (its bottom centre): snapped onto its card's top
+  /// edge when it's over one, otherwise wherever it's been dragged.
+  Offset? get ghostAt {
+    final g = ghost;
+    if (g == null) return null;
+    final t = ghostTarget;
+    if (t == null) return g;
+    final r = cardRects[t.$1];
+    return Offset(r.left + _clamp(t.$2, .08, .92) * r.width, r.top);
+  }
+
+  /// Would [item] standing on card [card] at x fraction [fx] cover a top-bar button?
+  bool coversControls(String item, int card, double fx) {
+    if (card < 0 || card >= cardRects.length) return false;
+    final r = cardRects[card], sz = (propSizes[item] ?? const Size(60, 40)) * u;
+    final x = r.left + _clamp(fx, .08, .92) * r.width;
+    final box = Rect.fromLTWH(x - sz.width / 2, r.top - sz.height, sz.width, sz.height);
+    return avoid.any((a) => a.overlaps(box));
+  }
+
+  /// The placed furniture item under [p] (to drag it somewhere else).
+  PetFurniture? furnitureAt(Offset p) {
+    for (final f in furniture) {
+      final sz = (propSizes[f.item] ?? const Size(60, 40)) * u;
+      if ((p.dx - f.x).abs() < sz.width / 2 + 6 && p.dy <= f.y + 6 && p.dy >= f.y - sz.height - 6) return f;
+    }
+    return null;
+  }
+
   void chase(double sec, [bool isLaser = false]) =>
       steps.add(PetStep('chase', endsAt: now() + sec * 1000, laser: isLaser));
 
   void think() {
+    // A toy session that got interrupted (a mood change, food...) leaves its toy behind.
+    if (toy != null) _toyDone();
     if (laserOn && mood != 'angry') return chase(4, true);
     if (treats.any((t) => t.goneAt == null) || (bowl != null && bowl!.goneAt == null && bowl!.rest)) {
       return fetchFood();
+    }
+    // Bond level 4 / 9: it has a gift for you.
+    if (data?.giftReady != null && mood != 'angry' && mood != 'sleepy' && !carrying && now() > _giftAgainAt) {
+      return bringGift();
+    }
+    final freshPtr = pInside && now() - pt < 6000;
+    // Bond level 8: follows the finger between widgets even when not playful.
+    if (has('follow') && cfg.follow && freshPtr && (mood == 'content' || mood == 'happy') && _rnd < .6) {
+      return steps.add(PetStep('chase', endsAt: now() + rand(6, 10) * 1000, follow: true));
+    }
+    final toys = [for (final t in data?.catalog.toys ?? const <PetShopItem>[]) if (data?.owned.contains(t.id) ?? false) t.id];
+    if (toys.isNotEmpty && toy == null && (mood == 'playful' ? _rnd < .45 : mood == 'content' && _rnd < .12)) {
+      return playWith(pick(toys));
     }
     switch (mood) {
       case 'angry':
@@ -635,7 +1349,8 @@ class PetEngine extends ChangeNotifier {
   void call() {
     _send('touch');
     if (asleep) return emote('z');
-    if (mood == 'angry' || ((data?.bond ?? 0) < 30 && _rnd < .5)) {
+    // Bond level 3: always comes when called.
+    if (!has('come') && (mood == 'angry' || ((data?.bond ?? 0) < 30 && _rnd < .5))) {
       interrupt();
       steps.add(_sit(2.5, flags: mood == 'angry' ? 'away' : '',
           on: () => say(mood == 'angry' ? 'Hmph.' : '…no.', dur: 2)));
@@ -714,7 +1429,8 @@ class PetEngine extends ChangeNotifier {
     final c = cur;
     if (c == null || (c.type == 'pose' && !c.lock) || (c.type == 'walk' && !c.run)) {
       interrupt();
-      steps.add(_sit(2.2, expr: CatExpr.happy, on: () => say('Purr…', dur: 1.6)));
+      // Bond level 2: a slow blink back at you.
+      steps.add(_sit(2.2, expr: has('blink') ? CatExpr.blink : CatExpr.happy, on: () => say('Purr…', dur: 1.6)));
     }
   }
 
@@ -782,6 +1498,18 @@ class PetEngine extends ChangeNotifier {
       case 'climb':
         dir = c.face!.toDouble();
       case 'pose':
+        // About to settle over a top-bar button (whatever brought it here): shuffle to the
+        // nearest clear spot on this ledge first, then do it there.
+        final p = plat;
+        if (!c.lock && !held && p != null && blocks(x, y)) {
+          final cx = _clearNear(p);
+          if (cx != null) {
+            steps.insert(0, c);
+            cur = PetStep('walk', x: cx);
+            cur!.t = 0;
+            return;
+          }
+        }
         if (c.face != null) dir = c.face!.toDouble();
         c.on?.call();
       case 'fn':
@@ -840,18 +1568,23 @@ class PetEngine extends ChangeNotifier {
           return;
         }
         dir = dx.sign;
-        x += dir * v;
-        setLook(CatPose.stand, c.run ? CatExpr.wide : null, c.run ? 'run' : 'walk');
+        x += dir * v * (c.flags.contains('crouch') ? .55 : 1);
+        setLook(CatPose.stand, c.expr ?? (c.run ? CatExpr.wide : null), c.flags.isNotEmpty ? c.flags : (c.run ? 'run' : 'walk'));
       case 'jump':
         final e = math.min(1.0, c.t / c.tT);
         x = c.x0 + (c.x! - c.x0) * e;
-        y = c.y0 + (c.y! - c.y0) * e - 4 * c.h * e * (1 - e);
+        // the arc stays on screen (like a fall, which stops at ch * .7 going up)
+        y = math.max(c.y0 + (c.y! - c.y0) * e - 4 * c.h * e * (1 - e), math.min(ch * .7, c.y!));
         final vy = (c.y! - c.y0) - 4 * c.h * (1 - 2 * e), vx = (c.x! - c.x0).abs() + 1;
         tilt = _clamp(math.atan2(vy, vx) * 57.3, -38, 38);
         setLook(CatPose.stand, CatExpr.wide, 'air');
         if (e >= 1) {
           tilt = 0;
           cur = null;
+          if (c.pounce && round != null) {
+            if (c.face != null) dir = c.face!.toDouble(); // paws come down facing the dot
+            _scorePounce();
+          }
           if (c.grab != null) {
             dir = c.grab!.toDouble();
             setLook(CatPose.stand, CatExpr.wide, 'vert climb');
@@ -925,16 +1658,50 @@ class PetEngine extends ChangeNotifier {
         }
         final tp = platUnder(px, py);
         if (tp != p) {
-          steps = [...route(tp, px, true), PetStep('chase', endsAt: c.endsAt, laser: c.laser)];
+          steps = [...route(tp, px, !c.follow), PetStep('chase', endsAt: c.endsAt, laser: c.laser, follow: c.follow)];
           cur = null;
           return;
         }
         final tx = _clamp(px, p.x1, p.x2), dx = tx - x;
-        _addPlay((c.laser ? 1.5 : .8) * dt);
+        if (!c.follow && !c.laser) {
+          _addPlay(.8 * dt);
+          _playSecs += dt;
+        }
+        if (c.laser && round != null) {
+          // Laser chase: pounce whenever the dot is in reach, on this ledge or above it.
+          c.cool -= dt;
+          final above = y - py, side = (px - x).abs() < 1 ? dir : (px - x).sign, reach = (px - x).abs();
+          if (c.cool <= 0 && above > -ch * .3 && above <= ch * .7 && reach < cw * 1.8) {
+            dir = side;
+            round!.aimedAt = _hitLedge(Offset(px, py));
+            steps = [
+              PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .2),
+              PetStep('jump', x: _clamp(px - side * cw * .3, p.x1, p.x2), y: p.y, plat: p, pounce: true, face: side.toInt()),
+              PetStep('chase', endsAt: c.endsAt, laser: true, cool: .7),
+            ];
+            cur = null;
+            return;
+          }
+          if (c.cool <= 0 && above > ch * .7 && above < ch * 3 && reach < cw * 1.2) {
+            dir = side;
+            round!.aimedAt = _hitLedge(Offset(px, py));
+            steps = [
+              PetStep('pose', pose: CatPose.stand, flags: 'crouch', expr: CatExpr.wide, dur: .24),
+              PetStep('jump', x: px - side * cw * .3, y: py + ch * .3, pounce: true, face: side.toInt()),
+              PetStep('chase', endsAt: c.endsAt, laser: true, cool: .9),
+            ];
+            cur = null;
+            return;
+          }
+        }
         if (dx.abs() > cw * .2) {
           dir = dx.sign;
-          x += dir * math.min(dx.abs(), speed(true) * dt);
-          setLook(CatPose.stand, CatExpr.wide, 'run');
+          x += dir * math.min(dx.abs(), speed(!c.follow) * dt);
+          setLook(CatPose.stand, c.follow ? null : CatExpr.wide, c.follow ? 'walk' : 'run');
+          return;
+        }
+        if (c.follow) {
+          setLook(CatPose.sit, null);
           return;
         }
         final above = y - py;
@@ -997,11 +1764,34 @@ class PetEngine extends ChangeNotifier {
   void frame(double dt) {
     if (!visible || !started || W == 0) return;
     final t = now();
+    if (round != null && t >= round!.endsAt) finishRound();
+    if (result != null && t > resultUntil) closeResult();
     if (t - _needsAt >= 500) {
       _needsAt = t;
       _needs();
     }
+    if (_celebrate) {
+      _celebrate = false;
+      _react = false;
+      _levelUp();
+    } else if (_react) {
+      _react = false;
+      _coinReaction();
+    }
     _step(dt);
+    final ty = toy;
+    if (ty != null && ty.vx != 0) {
+      ty.x += ty.vx * dt;
+      ty.vx *= 1 - math.min(1.0, 2.2 * dt);
+      if (ty.x < ty.plat.x1 || ty.x > ty.plat.x2) {
+        ty.x = _clamp(ty.x, ty.plat.x1, ty.plat.x2);
+        ty.vx = -ty.vx * .5;
+      }
+      ty.angle += ty.vx * dt / (11 * u);
+      if (ty.vx.abs() < 4) ty.vx = 0;
+      _playSecs += dt;
+    }
+    toasts.removeWhere((m) => t - m.born > toastMs);
     for (final it in treats) {
       if (it.rest) continue;
       it.vy += 900 * dt;
@@ -1056,7 +1846,11 @@ final petEngineProvider = Provider<PetEngine>((ref) {
     final d = n?.data;
     e.playing = d is MediaData && d.playing;
   }, fireImmediately: true);
-  ref.listen(agentProvider, (_, c) => e.online = c.live, fireImmediately: true);
+  ref.listen(agentProvider, (was, c) {
+    e.online = c.live;
+    // focus sessions finished while the laptop was away still pay
+    if (c.live && !(was?.live ?? false)) ref.read(timerProvider.notifier).flushEarnQueue();
+  }, fireImmediately: true);
   ref.onDispose(e.dispose);
   return e;
 });

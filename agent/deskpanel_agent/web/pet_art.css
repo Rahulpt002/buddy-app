@@ -1,0 +1,38 @@
+/* Desk pet game art (pet_art.js): accessories, the slow blink, and the new poses.
+   Loaded after pet.css, so these rules win ties with the concept's. */
+
+/* accessories and the gift coin live in the head group: hidden until worn */
+.cat .acc { display: none; }
+.cat.wear-collar .acc-collar, .cat.wear-bowtie .acc-bowtie, .cat.wear-hat .acc-hat, .cat.carry .acc-carry { display: inline; }
+
+/* slow blink: the lids close over ~1.2 s and reopen, with a soft smile */
+.cat.x-blink .lid { animation: catSlowBlink 2.4s ease-in-out infinite; }
+@keyframes catSlowBlink { 0%, 100% { transform: translateY(3.4px); } 45%, 60% { transform: translateY(10px); } }
+.cat.x-blink .eye-sleep { display: inline; animation: catBlinkLine 2.4s ease-in-out infinite; }
+@keyframes catBlinkLine { 0%, 38% { opacity: 0; } 45%, 60% { opacity: 1; } 67%, 100% { opacity: 0; } }
+.cat.x-blink .m-grump { display: none; }
+.cat.x-blink .m-happy { display: inline; }
+
+/* scratch: reared up on the hind legs against the post, front paws taking turns */
+.cat.scratch .c-inner { transform-origin: 50px 86px; transform: translateY(-3px) rotate(-50deg); }
+.cat.scratch .nr, .cat.scratch .lr { animation: none; transform: rotate(50deg); }
+.cat.scratch .nf { animation: catScratch .36s ease-in-out infinite alternate; }
+.cat.scratch .lf { animation: catScratch .36s ease-in-out infinite alternate-reverse; }
+@keyframes catScratch { from { transform: rotate(-38deg); } to { transform: rotate(6deg); } }
+.cat.scratch .head-pos { transform: rotate(22deg); }
+.cat.scratch .tail { animation: none; transform: rotate(-20deg); }
+
+/* spin: chasing its own tail, two turns */
+.cat.spin .c-inner { transform-origin: 72px 74px; animation: catSpin 1.4s ease-in-out both; }
+@keyframes catSpin { from { transform: rotate(0deg); } to { transform: rotate(720deg); } }
+.cat.spin .nr, .cat.spin .lr { animation: catRunA .26s linear infinite; }
+.cat.spin .nf, .cat.spin .lf { animation: catRunB .26s linear infinite; }
+.cat.spin .tail { animation: none; transform: rotate(-42deg); }
+
+/* paw: sitting with the right paw raised (high five ready); highfive: paw pushed up and out */
+.cat.paw .paw-r { transform: translate(9px, -8px) rotate(-120deg); }
+.cat.highfive .paw-r { transform: translate(13px, -13px) rotate(-138deg) scale(1.16); }
+.cat.paw .paw-r rect, .cat.highfive .paw-r rect { stroke: #E4D8C6; stroke-width: .7px; }
+
+/* the top-bar coin icon */
+svg.coin-ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.125em; }

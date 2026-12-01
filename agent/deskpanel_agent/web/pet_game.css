@@ -1,0 +1,109 @@
+/* Desk pet game (fish coins, shop, furniture, toys, bond unlocks): Liquid Glass, like the rest of the page. */
+
+/* ---------- coin pill (top bar) ---------- */
+.liquid .coinpill { gap: 6px; padding: 0 14px 0 10px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.liquid .coinpill svg, .liquid .cointoast svg, .liquid .price svg, .liquid .coinsum svg { width: 20px; height: 20px; flex: none; color: #F7C948; }
+.liquid .coinpill.bump { animation: coinBump .5s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes coinBump { 40% { transform: scale(1.14); } }
+
+/* ---------- coin and level toasts, stacked under the coin pill ---------- */
+.liquid .cointoasts { position: absolute; z-index: 31; left: 70%; top: 60px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.liquid .cointoast { --r: 99px; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 10px; white-space: nowrap; font-size: 13.5px; font-weight: 600; animation: coinIn .35s cubic-bezier(.3, 1.6, .5, 1); }
+.liquid .cointoast > * { position: relative; z-index: 3; }
+.liquid .cointoast b { font-weight: 800; font-variant-numeric: tabular-nums; color: #FFE08A; }
+.liquid .cointoast.lvl b { color: #FFB3C7; }
+.liquid .cointoast.lvl svg { color: #FF7A9C; width: 18px; height: 18px; }
+.liquid .cointoast.out { opacity: 0; transform: translateY(-6px); transition: opacity .4s, transform .4s; }
+@keyframes coinIn { from { opacity: 0; transform: translateY(-10px) scale(.85); } }
+
+/* ---------- props on the ledges (toys, furniture), drawn at the cat's scale ---------- */
+.liquid .pet-prop svg { position: absolute; left: calc(var(--pw) * -.5); top: calc(var(--ph) * -1); width: var(--pw); height: var(--ph); display: block; overflow: visible; }
+.liquid .pet-prop:not(.front) svg { filter: drop-shadow(0 3px 4px rgba(0,0,0,.22)); }
+.liquid .pet-prop.placed { pointer-events: auto; cursor: grab; }
+.liquid .pet-prop.placed svg { pointer-events: auto; }
+.liquid .pet-prop.front, .liquid .pet-prop.front svg { pointer-events: none; }
+.liquid .pet-prop.lifting { opacity: .3; }
+.liquid .pet-prop.bye { opacity: 0; transition: opacity .45s; }
+.liquid .prop-yarn svg { transform-origin: 50% 50%; }
+.liquid .prop-mouse svg { transform: scaleX(var(--mdir, 1)); }
+
+/* placing furniture: the item follows the pointer, a hint says what to do */
+.liquid .pet-ghost { position: absolute; left: 0; top: 0; z-index: 33; pointer-events: none; opacity: .85; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); }
+.liquid .pet-ghost svg { pointer-events: none; }
+.liquid .placehint { --r: 99px; position: absolute; z-index: 32; left: 50%; bottom: 18px; transform: translateX(-50%); display: none; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.liquid .placehint.on { display: inline-flex; animation: coinIn .3s ease-out; }
+.liquid .placehint > * { position: relative; z-index: 3; }
+.liquid .placehint .ic { font-size: 17px; }
+.liquid .placehint button { height: 30px; padding: 0 14px; border-radius: 99px; background: rgba(255,255,255,.92); color: #16161d; font-weight: 700; font-size: 12.5px; }
+
+/* ---------- Pet tab: section switch, XP, streak, badge ---------- */
+.liquid .pettabs { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.liquid .pettab button { padding: 0 20px; }
+.liquid .coinsum { gap: 6px; height: 34px; }
+.liquid .coinsum b { font-variant-numeric: tabular-nums; }
+.liquid .petpg .xp { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 8px; font-size: 12.5px; }
+.liquid .petpg .xp span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.liquid .petpg .streak { display: inline-flex; align-items: center; gap: 5px; color: #FFD08A; font-size: 12.5px; }
+.liquid .petpg .streak .ic { font-size: 15px; color: #FF9F4A; }
+.liquid .petpg .bfbadge { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 750; color: #3B1426; background: linear-gradient(135deg, #FFD1DF, #FF9EBB); box-shadow: 0 4px 14px rgba(255,120,160,.35), inset 0 1px 0 rgba(255,255,255,.6); }
+.liquid .petpg .bfbadge .ic { font-size: 13px; color: #E0457A; }
+
+/* ---------- Shop ---------- */
+.liquid .petpg .shopc { gap: 10px; }
+.liquid .petpg .shopc .row .mu { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.liquid .petpg .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.liquid .petpg .tile { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; padding: 10px 8px 12px; border-radius: 20px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.25); text-align: center; }
+.liquid .petpg .tile .art { flex: 1; min-height: 56px; width: 100%; display: grid; place-items: center; }
+.liquid .petpg .tile .art svg { display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.2)); }
+.liquid .petpg .tile .art.food svg { width: 70px; height: 35px; }
+.liquid .petpg .tile .art.acc svg { width: 96px; height: 76px; }
+.liquid .petpg .tile .art.prop > svg { grid-area: 1 / 1; width: var(--pw); height: var(--ph); align-self: end; }
+.liquid .petpg .tile .tn { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.liquid .petpg .price { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: #FFE08A; }
+.liquid .petpg .price svg { width: 15px; height: 15px; }
+.liquid .petpg .price.free, .liquid .petpg .price.owned { color: var(--mu); font-weight: 600; }
+.liquid .petpg .tbs { display: inline-flex; gap: 5px; }
+.liquid .petpg .tb { height: 30px; padding: 0 14px; border-radius: 99px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: rgba(255,255,255,.92); color: #16161d; box-shadow: 0 3px 10px rgba(0,0,0,.15); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+.liquid .petpg .tb:active { transform: scale(1.06); }
+.liquid .petpg .tb.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); padding: 0 10px; }
+.liquid .petpg .tb.on { background: linear-gradient(135deg, #FFD1DF, #FF9EBB); color: #3B1426; }
+.liquid .petpg .tb[disabled] { background: rgba(255,255,255,.14); color: rgba(255,255,255,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); cursor: default; }
+
+/* ---------- Test tools (mock mode) ---------- */
+.liquid .petpg .tools .tacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.liquid .petpg .tools .gbtn { height: 34px; padding: 0 8px; font-size: 12px; }
+.liquid .petpg .tools .gbtn .ic { font-size: 15px; }
+.liquid .petpg .lvlseg { flex-wrap: nowrap; }
+.liquid .petpg .lvlseg button { height: 26px; padding: 0 7px; font-size: 12px; min-width: 24px; }
+
+/* ---------- laser chase (mini-game) ---------- */
+.liquid .laser-catch { position: absolute; inset: 0; z-index: 16; display: none; cursor: none; touch-action: none; }
+.liquid .laser-catch.on { display: block; }
+.liquid .pet-laser { z-index: 1; }
+.liquid .laserbar { --r: 99px; position: absolute; z-index: 33; left: 50%; top: 16px; transform: translateX(-50%); display: none; align-items: center; gap: 14px; height: 42px; padding: 0 6px 0 14px; font-size: 14px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.liquid .laserbar.on { display: inline-flex; animation: coinIn .3s cubic-bezier(.3, 1.6, .5, 1); }
+.liquid .laserbar > * { position: relative; z-index: 3; }
+.liquid .laserbar > svg { width: 18px; height: 18px; color: #FF6B6B; }
+.liquid .laserbar .lt { min-width: 34px; font-weight: 800; }
+.liquid .laserbar .ls b { font-size: 17px; font-weight: 800; margin-left: 2px; }
+.liquid .laserbar .lc { height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px; background: linear-gradient(135deg, #FFD36E, #FF8A5B); color: #2A1608; font-weight: 800; font-size: 12.5px; animation: comboPulse .9s ease-in-out infinite alternate; }
+@keyframes comboPulse { to { transform: scale(1.07); } }
+.liquid .laserbar button { height: 30px; padding: 0 14px; border-radius: 99px; background: rgba(255,255,255,.92); color: #1a1a22; font-weight: 700; font-size: 12.5px; }
+.liquid .laserres { --r: 24px; position: absolute; z-index: 33; left: 50%; top: 16px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; min-width: 260px; padding: 14px 22px 12px; text-align: center; cursor: pointer; }
+.liquid .laserres.on { display: flex; animation: coinIn .35s cubic-bezier(.3, 1.6, .5, 1); }
+.liquid .laserres > * { position: relative; z-index: 3; }
+.liquid .laserres .lh { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.liquid .laserres .lh svg { width: 20px; height: 20px; color: #FF6B6B; }
+.liquid .laserres .lh b { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.liquid .laserres .lcoins { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 650; }
+.liquid .laserres .lcoins svg { width: 20px; height: 20px; color: #F7C948; }
+.liquid .laserres .lcoins b { color: #FFE08A; font-weight: 800; }
+.liquid .laserres .nb { font-weight: 800; color: #FFD36E; font-size: 13px; }
+.liquid .laserres .lfoot { font-size: 11.5px; margin-top: 2px; }
+.liquid .pet .fx .pts { display: block; white-space: nowrap; color: #FFE08A; font-size: 17px; font-weight: 800; }
+.liquid .pet .fx .pts.x { color: #FFB86B; }
+.liquid .petpg .lzwhy { cursor: default; opacity: .78; font-size: 12px; text-align: center; line-height: 1.15; }
+.liquid .petpg .lzwhy > span { display: inline-flex; align-items: center; gap: 6px; }
+.liquid .petpg .lzwhy svg { flex: none; }
+.liquid .petpg .lzline { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 8px; }
+.liquid .petpg .lzline svg { width: 14px; height: 14px; color: #FF8A8A; }

@@ -122,6 +122,7 @@ const P = {
   ambient: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M2.2 12.8a5 5 0 0 0 0 7.4M21.8 12.8a5 5 0 0 1 0 7.4"/>',
   ancOff: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M3 3.5l18 17"/>',
   /* desk pet (concept 16 Liquid) */
+  coin: '<circle cx="12" cy="12" r="8.6"/><path d="M7.4 12.1c1.7-2.4 4.7-2.8 6.8-1l2.4-2v6l-2.4-2c-2.1 1.8-5.1 1.4-6.8-1z"/>',
   paw: '<ellipse cx="6.6" cy="10.4" rx="1.9" ry="2.4"/><ellipse cx="10.2" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="14.6" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="18" cy="10.4" rx="1.9" ry="2.4"/><path d="M12.3 11.6c-2.9 0-5.4 2.5-5.4 5 0 1.7 1.3 2.7 2.9 2.7 1 0 1.6-.5 2.5-.5s1.5.5 2.5.5c1.6 0 2.9-1 2.9-2.7 0-2.5-2.5-5-5.4-5z"/>',
   bowl: '<path d="M3.5 11h17c0 5-3.3 8.5-6.5 8.5h-4C6.8 19.5 3.5 16 3.5 11z"/><path d="M7.5 8.2a2 2 0 0 1 3.6-.9 2.1 2.1 0 0 1 3.7 0 2 2 0 0 1 2.7.9"/>',
   fish: '<path d="M2.5 12c3-4.3 8.8-5.2 12.5-1.8L20.5 6.5v11L15 13.8C11.3 17.2 5.5 16.3 2.5 12z"/><circle cx="7" cy="11.3" r=".9" fill="currentColor" stroke="none"/>',
@@ -251,10 +252,24 @@ function tTick() {
   const today = new Date().toDateString();
   if (TM.day !== today) { TM.day = today; TM.sessions = 0; tSave(); }
   if (TM.endsAt && Date.now() >= TM.endsAt) {
-    const m = tMode(); TM.endsAt = 0; TM.left = m.min * 60;
-    if (m.id === 'focus') TM.sessions = Math.min(4, TM.sessions + 1);
+    const m = tMode(), ended = TM.endsAt; TM.endsAt = 0; TM.left = m.min * 60;
+    if (m.id === 'focus') { TM.sessions = Math.min(4, TM.sessions + 1); earnFocus(ended); }
     tSave(); toast(`${m.label} finished`); chime(); changed('timer');
   }
+}
+/* A finished focus session earns the desk pet's fish coins on the laptop. Queued here (and kept
+   across reloads) until the agent has it, so an offline finish still counts; the agent pays each
+   id once and caps the day. */
+const CLIENT = store.get('clientId', null) || (() => { const id = Math.random().toString(36).slice(2, 10); store.set('clientId', id); return id; })();
+function earnFocus(endsAt) { const q = store.get('pet.earnQ', []); q.push(`desk-${CLIENT}:${endsAt}`); store.set('pet.earnQ', q.slice(-20)); flushEarn(); }
+let earnBusy = false;
+function flushEarn() {
+  if (earnBusy || S.conn !== 'live' || !(S.agent?.actions || []).includes('pet.earn')) return;
+  const q = store.get('pet.earnQ', []); if (!q.length) return;
+  const id = q[0]; earnBusy = true;
+  req('pet.earn', { kind: 'focus', id }, { quiet: true })
+    .then(() => true, e => !['offline', 'timeout', 'Laptop disconnected'].includes(e.message))
+    .then(done => { earnBusy = false; if (done) { store.set('pet.earnQ', store.get('pet.earnQ', []).filter(x => x !== id)); flushEarn(); } });
 }
 function chime() {
   try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.0001, a.currentTime);
@@ -378,6 +393,14 @@ function shell() {
   const drop = nav.querySelector('.vdrop');
   if (drop && drop.dataset.i !== String(idx)) { const from = lastIdx == null ? idx : lastIdx; drop.dataset.i = idx; drop.style.transition = 'none'; drop.style.transform = `translateY(${from * 40}px)`; void drop.offsetWidth; drop.style.transition = ''; drop.style.transform = `translateY(${idx * 40}px)`; }
   lastIdx = idx;
+  /* fish coins (the desk pet's game); the pill opens the Pet tab's shop */
+  const cEl = screen.querySelector('#coins'), pt = T.pet, coins = pt && pt.status === 'ok' && typeof pt.coins === 'number' ? pt.coins : null;
+  const cKey = coins == null ? '' : String(coins);
+  if (cEl && cEl.dataset.k !== cKey) {
+    cEl.dataset.k = cKey;
+    const ci = window.PET_ART && PET_ART.coinIcon ? PET_ART.coinIcon : icon('coin');
+    cEl.innerHTML = coins == null ? '' : `<button class="glass pill lensed coinpill" data-act="petShop" aria-label="${coins} fish coins. Open the shop" title="Fish coins">${ci}<span>${coins}</span></button>`;
+  }
   const hpEl = screen.querySelector('#hp'), h = ok('headphones'), hpMode = HP.pending || h?.mode;
   const hpKey = h && h.connected ? 'on|' + hpMode : 'off';
   if (hpEl && hpEl.dataset.k !== hpKey) {
@@ -419,7 +442,7 @@ function connect() {
     if (m.t === 'welcome') {
       S.conn = 'live'; S.host = m.host || ''; S.agent = m; S.offset = (m.server_time || Date.now()) - Date.now(); backoff = 1000; seq = {};
       ws.send(JSON.stringify({ t: 'sub', topics: m.topics || [] }));
-      gate(); changed();
+      gate(); changed(); setTimeout(flushEarn, 500);
     } else if (m.t === 'evt') {
       if (seq[m.topic] != null && m.seq != null && m.seq <= seq[m.topic]) return;
       seq[m.topic] = m.seq; T[m.topic] = m.data; S.lastSync = Date.now(); changed(m.topic);
@@ -523,7 +546,7 @@ function boot() {
   if (lensOn) screen.classList.add('lens-on');
   screen.innerHTML = `${lensDefs}<div class="wall"><i></i><i></i><i></i></div>
   <div class="app"><nav id="nav" class="glass side" aria-label="Pages"></nav><div class="mainc"><div class="top"><div id="ttl" class="row" style="align-items:baseline;gap:0"></div><span class="sp"></span>
-    <span id="hp"></span><button class="glass pill lensed" id="gm" data-act="glass"></button><span class="glass pill"><span data-b="clock"></span>&nbsp;<span data-b="ampm"></span></span></div><main id="view" class="view"></main></div></div>
+    <span id="coins"></span><span id="hp"></span><button class="glass pill lensed" id="gm" data-act="glass"></button><span class="glass pill"><span data-b="clock"></span>&nbsp;<span data-b="ampm"></span></span></div><main id="view" class="view"></main></div></div>
   <div class="offline-banner" role="status"><strong>Laptop not connected.</strong> <span></span></div>`;
   view = screen.querySelector('#view'); nav = screen.querySelector('#nav');
   nav.innerHTML = `<div class="brand"><i></i>DeskPanel</div><div class="items"><span class="glass vdrop lensed" data-i=""></span>${PAGES.map(([id, l, ic]) => `<button data-act="go" data-v="${id}">${icon(ic)}<span>${l}</span><span data-sb="${id}"></span></button>`).join('')}</div>
@@ -543,11 +566,12 @@ function boot() {
   fit(); render(); connect();
   addEventListener('resize', () => { fit(); refresh(); });
   setInterval(() => { tTick(); refresh(); }, 1000);
+  setInterval(flushEarn, 15000);
   wxFetch(); setInterval(wxFetch, 60e3);
   document.fonts?.ready.then(() => refresh());
 }
 
-window.DP = { outIcon, outPill, HASH, T, S, B, PB, A, SB, charts, pages, page, go, render, refresh, changed, toast, req, ok, note, media, posMs, artFor, art, icon,
+window.DP = { PAGES, outIcon, outPill, HASH, T, S, B, PB, A, SB, charts, pages, page, go, render, refresh, changed, toast, req, ok, note, media, posMs, artFor, art, icon,
   card, ring, bar, slider, gbtn, seg, pill, linePath, arc, size, clamp, esc, pad, dur, ms, ago, clock, ampm, timeStr, hourStr, sameDay, bytes, rate, mbps, compact, hash,
   DAY, DAY3, MONTH, MON3, H12, now, store, cpuTemp, calEvents, todayEvents, nextEvent, WX, wxFetch, wxSearch, wxSet, wxDir, TM, TMODES, tMode, tLeft, tSave, boot };
 })();

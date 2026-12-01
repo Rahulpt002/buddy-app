@@ -5,8 +5,8 @@
     {
       "id": "mock-0",
       "title": "Team standup",
-      "start": 1796105100000,
-      "end": 1796106000000,
+      "start": 1796114100000,
+      "end": 1796115000000,
       "all_day": false,
       "location": "Zoom",
       "calendar": "Work",
@@ -15,8 +15,8 @@
     {
       "id": "mock-1",
       "title": "Lunch with Sam",
-      "start": 1796115600000,
-      "end": 1796119200000,
+      "start": 1796124600000,
+      "end": 1796128200000,
       "all_day": false,
       "location": "Corner Cafe",
       "calendar": "Personal",
@@ -25,8 +25,8 @@
     {
       "id": "mock-2",
       "title": "Design review",
-      "start": 1796126700000,
-      "end": 1796129400000,
+      "start": 1796135700000,
+      "end": 1796138400000,
       "all_day": false,
       "location": "Google Meet",
       "calendar": "Work",

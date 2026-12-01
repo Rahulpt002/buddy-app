@@ -249,6 +249,16 @@ every screen shows the same cat; where it walks is up to each screen.
   and `settings.focus_nap` is on.
 - Food is shared: a bowl or treat put out from one screen appears on all of them by `id`; the
   screen whose cat eats it sends `pet.ate`, and anything left for 2 min is eaten anyway.
+- **The game** (numbers in `agent/deskpanel_agent/game/tuning.toml`): `coins` (fish coins: the
+  sum of the `pet_ledger` table, one row per payout keyed by a unique source id such as a commit
+  SHA, so nothing pays twice; daily caps count the day's paid rows), `xp`/`level`/`level_xp`/
+  `next_xp`/`bond_name`, `unlocked`, `owned`, `wearing`, `placements` (`{phone|desk: [{item, page,
+  card, fx}]}`, card = reading-order index of the card on that page), `bowl.food`, `gift_ready`
+  (`daily`|`golden`|null), `streak`, `quests`, `laser` (`can_start`, `why`: asleep|sulking|tired),
+  `events` (newest 20, ids increase: coins/level/gift/quest/streak; each screen celebrates each id
+  once), `catalog`, `rules` (unlock levels, laser rules) and `debug` (mock mode only).
+- No punishment: bond XP never drops, coins are only spent by you, and while nobody watches (no
+  subscriber) hunger stops at 90 (hungry), so being away never makes the cat angry.
 
 ---
 
@@ -282,6 +292,15 @@ Client times out after 10 s (speedtest: 90 s).
 | `pet.mood` | `mood` | the Pet tab's "Try a mood" (sets needs to produce it) |
 | `pet.nap` | – | sends the cat for a nap |
 | `pet.settings` | any of `name` (≤ 14 chars), `show`, `follow`, `climb`, `focus_nap`, `music`, `sound`, `size`, `activity` | partial update |
+| `pet.feed` `food` | `kibble` (free) \| `tuna` \| `chicken` | paid food spends coins when put out; `bad_request` "Need N more coins" |
+| `pet.buy` | `item` (toy, furniture, accessory) | owned forever → `{"coins": balance}` |
+| `pet.wear` | `item` \| null | one accessory at a time |
+| `pet.place` / `pet.unplace` | `surface` (`phone`\|`desk`), `item`, `page`, `card`, `fx` | furniture placement, per screen |
+| `pet.earn` | `kind: "focus"`, `id` | a screen's focus session finished → `{"paid": coins}` (8 a day; commits and prints are paid by the agent itself) |
+| `pet.gift.claim` | – | the cat's daily / weekly golden gift → `{"coins"}` |
+| `pet.highfive` | – | bond level 6 trick (a little XP) |
+| `pet.game.start` / `pet.game.finish` | `game: "laser"`; finish: `round`, `score` | start → `{round, seconds}` (takes energy; `busy` if asleep, sulking or tired); finish → `{coins, score, best, new_best, paid_round}` |
+| `pet.debug` | `op`: `focus`\|`commit`\|`print`\|`coins` (`n`)\|`level` (`n`)\|`day` | mock mode only: test tools |
 
 Error codes: `bad_request`, `forbidden`, `unsupported`, `unconfigured`, `busy`, `failed`, `timeout`.
 

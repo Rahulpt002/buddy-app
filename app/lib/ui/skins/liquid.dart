@@ -16,6 +16,7 @@ import '../pet/pet_layer.dart';
 import '../pet/pet_ledges.dart';
 import 'liquid_kit.dart';
 import 'liquid_pages.dart';
+import 'liquid_pet.dart' show LqCoinPill, LqPetSections;
 
 /// Concept 16 — Liquid: a Liquid Glass style. Everything floats as translucent glass over a
 /// living wallpaper that takes its colour from the page (on Music, from the album art).
@@ -119,6 +120,7 @@ class _LiquidShell extends ConsumerWidget {
       tinted: tinted,
       // The desk pet lives on top of everything, so it keeps its place across pages.
       child: PetHost(
+          page: a.current.name,
           child: Stack(fit: StackFit.expand, children: [
         // Music: the wallpaper takes the album art's colours.
         if (a.current == PageId.music)
@@ -189,18 +191,26 @@ class _TopBar extends ConsumerWidget {
       child: Ticker(
         builder: (context, now) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(_sub(ref, now),
-                    style: lqT(12.5, c: lqMu), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ]),
+            child: a.current == PageId.pet
+                // the Pet tab's sections take the subtitle's place
+                ? Row(children: [
+                    Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
+                    const SizedBox(width: 14),
+                    const PetAvoid(child: LqPetSections()),
+                  ])
+                : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(_sub(ref, now),
+                          style: lqT(12.5, c: lqMu), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ]),
           ),
           const SizedBox(width: 8),
-          const LqNoiseSwitch(),
-          LqPill(onTap: a.onStatusTap, children: [lqDot(ok: ok), Text(clock(now, h24: a.settings.clock24))]),
+          PetAvoid(child: LqCoinPill(onOpen: () => a.onSelect(PageId.pet))),
+          const PetAvoid(child: LqNoiseSwitch()),
+          PetAvoid(child: LqPill(onTap: a.onStatusTap, children: [lqDot(ok: ok), Text(clock(now, h24: a.settings.clock24))])),
         ]),
       ),
     );

@@ -10,7 +10,95 @@ class PetLedgeRegistry {
   final boxes = <RenderPetLedge>{};
   VoidCallback? onChange;
 
+  /// The top bar's coin pill: coin toasts appear under it and the cat walks towards them.
+  RenderBox? coinPill;
+
+  /// Controls the cat must not cover (top-bar buttons): it won't settle over them, and taps
+  /// there reach the button, not the cat.
+  final avoid = <RenderBox>{};
+
   void _changed() => onChange?.call();
+}
+
+/// Card keys for furniture: the index of each card in reading order (rows top to bottom,
+/// left to right within a row; cards whose tops are within [rowTol] share a row).
+/// Returns, for each rect in [rects], its reading-order index.
+List<int> readingOrder(List<Rect> rects, {double rowTol = 12}) {
+  final idx = List.generate(rects.length, (i) => i);
+  idx.sort((a, b) {
+    final ra = rects[a], rb = rects[b];
+    if ((ra.top - rb.top).abs() > rowTol) return ra.top.compareTo(rb.top);
+    return ra.left.compareTo(rb.left);
+  });
+  final out = List.filled(rects.length, 0);
+  for (var k = 0; k < idx.length; k++) {
+    out[idx[k]] = k;
+  }
+  return out;
+}
+
+/// Marks a control the cat keeps clear of (see [PetLedgeRegistry.avoid]).
+class PetAvoid extends SingleChildRenderObjectWidget {
+  const PetAvoid({super.key, super.child});
+
+  @override
+  RenderPetAvoid createRenderObject(BuildContext context) => RenderPetAvoid(PetScope.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderPetAvoid renderObject) => renderObject.registry = PetScope.of(context);
+}
+
+class RenderPetAvoid extends RenderProxyBox {
+  RenderPetAvoid(this._registry);
+  PetLedgeRegistry? _registry;
+
+  set registry(PetLedgeRegistry? r) {
+    if (r == _registry) return;
+    if (attached) _registry?.avoid.remove(this);
+    _registry = r;
+    if (attached) _registry?.avoid.add(this);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _registry?.avoid.add(this);
+  }
+
+  @override
+  void detach() {
+    _registry?.avoid.remove(this);
+    super.detach();
+  }
+}
+
+/// Marks the coin pill so the pet layer knows where coin toasts go.
+class PetCoinAnchor extends SingleChildRenderObjectWidget {
+  const PetCoinAnchor({super.key, super.child});
+
+  @override
+  RenderPetCoinAnchor createRenderObject(BuildContext context) => RenderPetCoinAnchor(PetScope.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderPetCoinAnchor renderObject) =>
+      renderObject.registry = PetScope.of(context);
+}
+
+class RenderPetCoinAnchor extends RenderProxyBox {
+  RenderPetCoinAnchor(this.registry);
+  PetLedgeRegistry? registry;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    registry?.coinPill = this;
+  }
+
+  @override
+  void detach() {
+    if (registry?.coinPill == this) registry?.coinPill = null;
+    super.detach();
+  }
 }
 
 class PetScope extends InheritedWidget {
@@ -25,25 +113,27 @@ class PetScope extends InheritedWidget {
 
 /// Marks [child] as a ledge. [warm]: the laptop-load card (the cat likes to nap on it).
 /// [bar]: the tab bar (the cat walks on it but never naps or eats there).
+/// [music]: the now-playing card (a nap spot from bond level 5).
 class PetLedge extends SingleChildRenderObjectWidget {
-  const PetLedge({super.key, super.child, this.warm = false, this.bar = false});
-  final bool warm, bar;
+  const PetLedge({super.key, super.child, this.warm = false, this.bar = false, this.music = false});
+  final bool warm, bar, music;
 
   @override
   RenderPetLedge createRenderObject(BuildContext context) =>
-      RenderPetLedge(PetScope.of(context), warm: warm, bar: bar);
+      RenderPetLedge(PetScope.of(context), warm: warm, bar: bar, music: music);
 
   @override
   void updateRenderObject(BuildContext context, RenderPetLedge renderObject) => renderObject
     ..registry = PetScope.of(context)
     ..warm = warm
-    ..bar = bar;
+    ..bar = bar
+    ..music = music;
 }
 
 class RenderPetLedge extends RenderProxyBox {
-  RenderPetLedge(this._registry, {required this.warm, required this.bar});
+  RenderPetLedge(this._registry, {required this.warm, required this.bar, required this.music});
   PetLedgeRegistry? _registry;
-  bool warm, bar;
+  bool warm, bar, music;
 
   set registry(PetLedgeRegistry? r) {
     if (r == _registry) return;

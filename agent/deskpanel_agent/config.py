@@ -101,6 +101,7 @@ class Config(BaseModel):
     slack: SlackCfg = Field(default_factory=SlackCfg)
     hotspot: HotspotCfg = Field(default_factory=HotspotCfg)
     calendar: CalendarCfg = Field(default_factory=CalendarCfg)
+    bambu: BambuCfg = Field(default_factory=BambuCfg)  # only for the desk pet's "3D print finished" coins
 
 
 TEMPLATE = """\

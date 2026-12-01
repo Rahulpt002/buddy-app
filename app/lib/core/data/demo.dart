@@ -101,8 +101,12 @@ class DemoSource {
           ..['position_ms'] = pos
           ..['position_at'] = now;
         store.ingest('media', m);
-      case 'pet.feed' || 'pet.treat' || 'pet.ate' || 'pet.event' || 'pet.mood' || 'pet.nap' || 'pet.settings':
-        return ActionResult(true, result: _pet(action, params, now));
+      case final a when a.startsWith('pet.'):
+        try {
+          return ActionResult(true, result: _pet(action, params, now));
+        } on _PetRefused catch (e) {
+          return ActionResult(false, code: e.code, message: e.message);
+        }
       case 'headphones.mode':
         store.ingest('headphones', _data['headphones']!..['mode'] = params['mode']);
       case 'media.seek':
@@ -163,6 +167,209 @@ class DemoSource {
   static const _bondNames = ['Stranger', 'Wary', 'Curious', 'Warming up', 'Friendly', 'Trusting', 'Attached', 'Lap cat',
     'Shadow', 'Best friends'];
 
+  // The game (a stand-in for the laptop's tuning file and ledger).
+  static const _xpLevels = [0, 20, 50, 90, 140, 200, 280, 380, 500, 650];
+  static const _unlockAt = {
+    'blink': 2, 'come': 3, 'gift': 4, 'music_nap': 5, 'highfive': 6, 'greet': 7, 'follow': 8, 'golden': 9,
+    'best_friends': 10,
+  };
+  static const _catalog = {
+    'food': [
+      {'id': 'kibble', 'name': 'Kibble', 'price': 0, 'fun': 10, 'xp': 4},
+      {'id': 'milk', 'name': 'Cat milk', 'price': 10, 'fun': 14, 'xp': 5},
+      {'id': 'tuna', 'name': 'Tuna', 'price': 15, 'fun': 20, 'xp': 8},
+      {'id': 'cheese', 'name': 'Cheese nibbles', 'price': 18, 'fun': 20, 'xp': 8},
+      {'id': 'sardines', 'name': 'Sardines', 'price': 20, 'fun': 22, 'xp': 9},
+      {'id': 'chicken', 'name': 'Chicken', 'price': 25, 'fun': 30, 'xp': 12},
+      {'id': 'salmon', 'name': 'Salmon', 'price': 30, 'fun': 32, 'xp': 13},
+      {'id': 'turkey', 'name': 'Turkey', 'price': 30, 'fun': 32, 'xp': 13},
+      {'id': 'shrimp', 'name': 'Shrimp', 'price': 35, 'fun': 35, 'xp': 14},
+      {'id': 'beef', 'name': 'Beef', 'price': 40, 'fun': 38, 'xp': 16},
+      {'id': 'crab', 'name': 'Crab', 'price': 45, 'fun': 40, 'xp': 17},
+      {'id': 'sushi', 'name': 'Sushi feast', 'price': 60, 'fun': 45, 'xp': 20},
+    ],
+    'toys': [
+      {'id': 'spring', 'name': 'Spring', 'price': 40, 'use': 'pounce'},
+      {'id': 'crinkle', 'name': 'Crinkle ball', 'price': 45, 'use': 'roll'},
+      {'id': 'bellball', 'name': 'Bell ball', 'price': 50, 'use': 'roll'},
+      {'id': 'yarn', 'name': 'Yarn ball', 'price': 60, 'use': 'roll'},
+      {'id': 'wand', 'name': 'Feather wand', 'price': 70, 'use': 'pounce'},
+      {'id': 'fish', 'name': 'Fish plush', 'price': 75, 'use': 'pounce'},
+      {'id': 'bag', 'name': 'Paper bag', 'price': 80, 'use': 'hide'},
+      {'id': 'mouse', 'name': 'Toy mouse', 'price': 90, 'use': 'pounce'},
+      {'id': 'treatball', 'name': 'Treat ball', 'price': 95, 'use': 'roll'},
+      {'id': 'catnip', 'name': 'Catnip pillow', 'price': 110, 'use': 'pounce'},
+      {'id': 'box', 'name': 'Cardboard box', 'price': 120, 'use': 'hide'},
+      {'id': 'tunnel', 'name': 'Play tunnel', 'price': 160, 'use': 'hide'},
+    ],
+    'furniture': [
+      {'id': 'scratcher', 'name': 'Flat scratcher', 'price': 90, 'use': 'scratch'},
+      {'id': 'cushion', 'name': 'Cushion', 'price': 120, 'use': 'nap'},
+      {'id': 'bed', 'name': 'Bed', 'price': 150, 'use': 'nap'},
+      {'id': 'grass', 'name': 'Cat grass pot', 'price': 160, 'use': 'sit'},
+      {'id': 'post', 'name': 'Scratching post', 'price': 200, 'use': 'climb'},
+      {'id': 'shelf', 'name': 'Wall shelf', 'price': 220, 'use': 'sit'},
+      {'id': 'heatpad', 'name': 'Heated pad', 'price': 260, 'use': 'nap'},
+      {'id': 'hammock', 'name': 'Hammock', 'price': 280, 'use': 'nap'},
+      {'id': 'perch', 'name': 'Window perch', 'price': 300, 'use': 'sit'},
+      {'id': 'igloo', 'name': 'Igloo bed', 'price': 340, 'use': 'nap'},
+      {'id': 'aquarium', 'name': 'Aquarium', 'price': 380, 'use': 'sit'},
+      {'id': 'tree', 'name': 'Cat tree', 'price': 450, 'use': 'climb'},
+    ],
+    'accessories': [
+      {'id': 'collar', 'name': 'Collar', 'price': 80, 'slot': 'neck'},
+      {'id': 'bandana', 'name': 'Bandana', 'price': 90, 'slot': 'neck'},
+      {'id': 'hairbow', 'name': 'Hair bow', 'price': 90, 'slot': 'head'},
+      {'id': 'bowtie', 'name': 'Bow tie', 'price': 100, 'slot': 'neck'},
+      {'id': 'scarf', 'name': 'Scarf', 'price': 110, 'slot': 'neck'},
+      {'id': 'partyhat', 'name': 'Party hat', 'price': 120, 'slot': 'head'},
+      {'id': 'hat', 'name': 'Beanie', 'price': 140, 'slot': 'head'},
+      {'id': 'flowers', 'name': 'Flower crown', 'price': 160, 'slot': 'head'},
+      {'id': 'sunglasses', 'name': 'Sunglasses', 'price': 180, 'slot': 'face'},
+      {'id': 'headphones', 'name': 'Headphones', 'price': 200, 'slot': 'head'},
+      {'id': 'wizard', 'name': 'Wizard hat', 'price': 260, 'slot': 'head'},
+      {'id': 'crown', 'name': 'Crown', 'price': 500, 'slot': 'head'},
+    ],
+  };
+  static final _foodXp = {for (final f in _catalog['food']!) f['id'] as String: f['xp'] as int};
+  final _paidFocus = <String>{};
+  String _feedDay = '';
+
+  /// Fills in the game's fields when the fixture (or an old laptop snapshot) has none.
+  void _petGame(Json p) {
+    p.putIfAbsent('coins', () => 120);
+    p.putIfAbsent('xp', () => 140);
+    p.putIfAbsent('owned', () => <String>[]);
+    p.putIfAbsent('wearing', () => null);
+    p.putIfAbsent('placements', () => {'phone': <Json>[], 'desk': <Json>[]});
+    p.putIfAbsent('gift_ready', () => null);
+    p.putIfAbsent('streak', () => {'days': 2, 'today_fed': false, 'today_played': false, 'next': {'days': 7, 'coins': 30}});
+    p.putIfAbsent('quests', () => {'day': '', 'items': <Json>[], 'bonus_done': false, 'resets_at': 0});
+    p.putIfAbsent('laser', () => {'best': 0, 'paid_today': 0, 'paid_max': 3, 'can_start': true, 'why': null});
+    p.putIfAbsent('events', () => <Json>[]);
+    p.putIfAbsent('catalog', () => _catalog);
+    p.putIfAbsent('rules', () => {'unlocks': _unlockAt, 'laser': {'seconds': 30, 'hit_radius': .45, 'combo_cards': 3, 'combo_mult': 2}});
+    p.putIfAbsent('debug', () => false);
+  }
+
+  // Daily quests and the care streak (like the laptop's game.py).
+  static const _questPool = [
+    ('feed2', 'feed', 2, 'Feed {name} twice'), ('treat2', 'treat', 2, 'Give {name} 2 treats'),
+    ('pet5', 'pet', 5, 'Pet {name} 5 times'), ('pet10', 'pet', 10, 'Pet {name} 10 times'),
+    ('play60', 'play', 60, 'Play for a minute'), ('play180', 'play', 180, 'Play for 3 minutes'),
+    ('focus2', 'focus', 2, 'Finish 2 focus sessions'), ('focus4', 'focus', 4, 'Finish 4 focus sessions'),
+    ('laser10', 'laser', 10, 'Score 10 in laser chase'), ('laser20', 'laser', 20, 'Score 20 in laser chase'),
+  ];
+  String _qDay = '';
+  final _qCount = <String, int>{};
+  final _qPaid = <String>{};
+  int _streakDays = 2;
+  String? _streakLast;
+  bool _fed = false, _played = false;
+  int _dayShift = 0; // test tools: "+1 day"
+
+  String _today(int now) =>
+      DateTime.fromMillisecondsSinceEpoch(now).add(Duration(days: _dayShift)).toIso8601String().substring(0, 10);
+
+  void _qRoll(int now) {
+    final day = _today(now);
+    if (day == _qDay) return;
+    if (_qDay.isNotEmpty) {
+      final y = DateTime.parse(day).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+      if (_streakLast != day && _streakLast != y) _streakDays = 0;
+    }
+    _qDay = day;
+    _qCount.clear();
+    _qPaid.clear();
+    _fed = _played = false;
+  }
+
+  List<(String, String, int, String)> _questsToday() {
+    final pool = [..._questPool]..shuffle(Random(_qDay.hashCode));
+    final out = <(String, String, int, String)>[], kinds = <String>{};
+    for (final q in pool) {
+      if (kinds.add(q.$2)) out.add(q);
+      if (out.length == 3) break;
+    }
+    return out;
+  }
+
+  /// Counts toward today's quests (and the streak), paying what completes.
+  void _qAdd(String kind, int n, int now, {bool max_ = false}) {
+    _qRoll(now);
+    _qCount[kind] = max_ ? max(_qCount[kind] ?? 0, n) : (_qCount[kind] ?? 0) + n;
+    if (kind == 'feed') _fed = true;
+    if (kind == 'play' && n > 0) _played = true;
+    final name = (_petData['name'] as String?) ?? 'your cat';
+    final today = _questsToday();
+    for (final q in today) {
+      if ((_qCount[q.$2] ?? 0) >= q.$3 && _qPaid.add(q.$1)) {
+        _coins(10, 'Quest: ${q.$4.replaceAll('{name}', name)}', now, 'quest');
+        _xp(10, now);
+      }
+    }
+    if (today.every((q) => _qPaid.contains(q.$1)) && _qPaid.add('bonus')) _coins(15, 'All of today’s quests', now, 'quest');
+    if (_fed && _played && _streakLast != _qDay) {
+      final y = DateTime.parse(_qDay).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+      _streakDays = _streakLast == y ? _streakDays + 1 : 1;
+      _streakLast = _qDay;
+      if (_streakDays == 7) _coins(30, '7-day care streak', now, 'streak');
+      if (_streakDays == 30) _coins(100, '30-day care streak', now, 'streak');
+    }
+  }
+
+  final _laserRounds = <String, int>{};
+  String _laserDay = '';
+  int _laserPlayed = 0;
+
+  /// Why a laser round can't start (null = it can), like the laptop's game_block().
+  String? _laserWhy() {
+    final p = _petData;
+    if (p['asleep'] == true) return 'asleep';
+    if (p['mood'] == 'angry') return 'sulking';
+    if (_pn('energy') < 25) return 'tired';
+    return null;
+  }
+
+  int _levelFor(int xp) => _xpLevels.lastIndexWhere((t) => xp >= t) + 1;
+
+  void _petEvent(String type, int coins, String text, int now, {int? level, String? unlock}) {
+    final ev = ((_petData['events'] as List?) ?? []).cast<Json>().toList();
+    final id = ev.fold<int>(0, (m, e) => max(m, (e['id'] as num).toInt())) + 1;
+    ev.add({'id': id, 'type': type, 'coins': coins, 'text': text, 'at': now, 'level': ?level, 'unlock': ?unlock});
+    _petData['events'] = ev.length > 20 ? ev.sublist(ev.length - 20) : ev;
+  }
+
+  void _coins(int n, String text, int now, [String type = 'coins']) {
+    _petData['coins'] = ((_petData['coins'] as num?) ?? 0).toInt() + n;
+    _petEvent(type, n, text, now);
+  }
+
+  void _xp(int n, int now) {
+    final was = _levelFor(((_petData['xp'] as num?) ?? 0).toInt());
+    _petData['xp'] = ((_petData['xp'] as num?) ?? 0).toInt() + n;
+    final lvl = _levelFor((_petData['xp'] as num).toInt());
+    for (var l = was + 1; l <= lvl; l++) {
+      final unlock = _unlockAt.entries.where((e) => e.value == l).firstOrNull?.key;
+      _petEvent('level', 0, 'Bond level $l', now, level: l, unlock: unlock);
+    }
+  }
+
+  Json? _shopItem(String? id) {
+    for (final g in _catalog.values) {
+      for (final i in g) {
+        if (i['id'] == id) return i;
+      }
+    }
+    return null;
+  }
+
+  void _spend(int price) {
+    final have = ((_petData['coins'] as num?) ?? 0).toInt();
+    if (price > have) throw _PetRefused('Need ${price - have} more coins');
+    _petData['coins'] = have - price;
+  }
+
   double _pn(String k) => ((_petData[k] as num?) ?? 0).toDouble();
 
   void _petAdd(String k, double v) => _petData[k] = (_pn(k) + v).clamp(0.0, 100.0);
@@ -174,7 +381,14 @@ class DemoSource {
 
   void _petPublish(int now) {
     final p = _petData;
-    final level = ((_pn('bond') / 10).floor() + 1).clamp(1, 10);
+    _petGame(p);
+    final xp = (p['xp'] as num).toInt();
+    final level = _levelFor(xp).clamp(1, 10);
+    final base = _xpLevels[level - 1], next = level < 10 ? _xpLevels[level] - base : null;
+    p['level_xp'] = xp - base;
+    p['next_xp'] = next;
+    p['bond'] = ((level - 1) * 10 + (next == null ? 9.9 : (xp - base) / next * 10)).toDouble();
+    p['unlocked'] = [for (final e in _unlockAt.entries) if (level >= e.value) e.key];
     final quiet = now - ((p['last_touch'] as int?) ?? now) > 20 * 60000;
     p['level'] = level;
     p['bond_name'] = _bondNames[level - 1];
@@ -195,6 +409,24 @@ class DemoSource {
                                 ? 'playful'
                                 : 'content';
     if (p['mood'] == 'hungry' && was != 'hungry') p['beg_since'] = now;
+    final why = _laserWhy();
+    p['laser'] = {...((p['laser'] as Json?) ?? const {}), 'can_start': why == null, 'why': why};
+    _qRoll(now);
+    final name = (p['name'] as String?) ?? 'your cat';
+    final midnight = DateTime.parse(_qDay).add(const Duration(days: 1)).subtract(Duration(days: _dayShift));
+    p['quests'] = {
+      'day': _qDay,
+      'items': [
+        for (final q in _questsToday())
+          {'id': q.$1, 'text': q.$4.replaceAll('{name}', name), 'goal': q.$3,
+            'progress': min(_qCount[q.$2] ?? 0, q.$3), 'done': (_qCount[q.$2] ?? 0) >= q.$3},
+      ],
+      'bonus_done': _qPaid.contains('bonus'),
+      'resets_at': midnight.millisecondsSinceEpoch,
+    };
+    final nextReward = [7, 30].where((d) => d > _streakDays).firstOrNull;
+    p['streak'] = {'days': _streakDays, 'today_fed': _fed, 'today_played': _played,
+      'next': nextReward == null ? null : {'days': nextReward, 'coins': nextReward == 7 ? 30 : 100}};
     store.ingest('pet', p);
   }
 
@@ -206,7 +438,6 @@ class DemoSource {
     _petAdd('energy', (asleep ? .075 : -.00333) * s);
     _petAdd('fun', (asleep ? -.00133 : -.00667) * s);
     _petAdd('annoy', -.087 * s);
-    _petAdd('bond', (_pn('hunger') > 90 ? -.002 : -.000133) * s);
     if (_pn('hunger') >= 97 && _pn('annoy') < 62) p['annoy'] = 62.0;
     if (asleep && _pn('energy') >= 100) p['asleep'] = false;
     _petPublish(DateTime.now().millisecondsSinceEpoch);
@@ -218,7 +449,11 @@ class DemoSource {
     void touch() => p['last_touch'] = now;
     switch (action) {
       case 'pet.feed':
-        p['bowl'] ??= {'id': ++_petIds, 'at': now};
+        if (p['bowl'] == null) {
+          final food = (params['food'] as String?) ?? 'kibble';
+          _spend(((_shopItem(food)?['price'] as num?) ?? 0).toInt());
+          p['bowl'] = {'id': ++_petIds, 'at': now, 'food': food};
+        }
         out = {'bowl': (p['bowl'] as Json)['id']};
       case 'pet.treat':
         final t = ((p['treats'] as List?) ?? []).cast<Json>().toList();
@@ -229,38 +464,46 @@ class DemoSource {
       case 'pet.ate':
         var applied = false;
         if (params['bowl'] != null && (p['bowl'] as Json?)?['id'] == params['bowl']) {
+          final food = ((p['bowl'] as Json)['food'] as String?) ?? 'kibble';
           p['bowl'] = null;
           p['hunger'] = 3.0;
-          _petAdd('bond', now - ((p['beg_since'] as int?) ?? 0) > 30 * 60000 || p['beg_since'] == 0 ? 5 : 1);
+          _xp(_foodXp[food] ?? 4, now);
+          final day = DateTime.fromMillisecondsSinceEpoch(now).toIso8601String().substring(0, 10);
+          if (_feedDay != day) {
+            _feedDay = day;
+            _coins(3, 'First meal of the day', now);
+          }
           _petAdd('fun', 10);
           _petAdd('annoy', -60);
           p['beg_since'] = 0;
           p['happy_until'] = now + 5 * 60000;
           _petLog('Ate a full bowl', now);
           applied = true;
+          _qAdd('feed', 1, now);
         }
         final t = ((p['treats'] as List?) ?? []).cast<Json>().toList();
         if (params['treat'] != null && t.any((x) => x['id'] == params['treat'])) {
           p['treats'] = t.where((x) => x['id'] != params['treat']).toList();
           _petAdd('hunger', -12);
-          _petAdd('bond', 3);
+          _xp(2, now);
           _petAdd('fun', 6);
           _petAdd('annoy', -35);
           _petLog('Ate a treat', now);
           applied = true;
+          _qAdd('treat', 1, now);
         }
         out = {'applied': applied};
       case 'pet.event':
         switch (params['kind']) {
           case 'stroke':
-            _petAdd('bond', 1.2);
+            _xp(1, now);
+            _qAdd('pet', 1, now);
             _petAdd('fun', 3);
             _petAdd('annoy', -4);
             p['happy_until'] = max((p['happy_until'] as int?) ?? 0, now + 60000);
             if (params['first'] == true) _petLog('Got some pets', now);
           case 'hiss':
-            _petAdd('bond', -2);
-            _petAdd('annoy', 6);
+            _petAdd('annoy', 6); // bond never goes down
           case 'overstim':
             _petAdd('annoy', 66);
             _petLog('Got overstimulated', now);
@@ -282,6 +525,7 @@ class DemoSource {
             p['asleep'] = false;
           case 'play':
             _petAdd('fun', ((params['fun'] as num?) ?? 0).toDouble().clamp(0, 30));
+            _qAdd('play', ((params['secs'] as num?) ?? 0).toInt().clamp(0, 600), now);
           case 'laser':
             _petLog('Chased the laser dot', now);
         }
@@ -316,6 +560,98 @@ class DemoSource {
         p['energy'] = min(_pn('energy'), 12.0);
         p['annoy'] = 0.0;
         touch();
+      case 'pet.buy':
+        final it = _shopItem(params['item'] as String?);
+        final owned = ((p['owned'] as List?) ?? []).cast<String>().toList();
+        if (it == null || _catalog['food']!.contains(it)) throw _PetRefused('That isn’t in the shop');
+        if (owned.contains(it['id'])) throw _PetRefused('Already yours');
+        _spend((it['price'] as num).toInt());
+        p['owned'] = [...owned, it['id'] as String];
+        out = {'coins': p['coins']};
+      case 'pet.wear':
+        final id = params['item'] as String?;
+        if (id != null && !((p['owned'] as List?) ?? []).contains(id)) throw _PetRefused('Buy it first');
+        p['wearing'] = id;
+      case 'pet.place' || 'pet.unplace':
+        final surface = (params['surface'] as String?) ?? 'phone', item = params['item'] as String?;
+        final all = Map<String, dynamic>.from((p['placements'] as Json?) ?? {});
+        final list = ((all[surface] as List?) ?? []).cast<Json>().where((x) => x['item'] != item).toList();
+        if (action == 'pet.place') {
+          if (!((p['owned'] as List?) ?? []).contains(item)) throw _PetRefused('Buy it first');
+          list.add({'item': item, 'page': params['page'], 'card': params['card'], 'fx': params['fx']});
+        }
+        all[surface] = list;
+        p['placements'] = all;
+      case 'pet.earn':
+        final id = '${params['id']}';
+        var paid = 0;
+        if (params['kind'] == 'focus' && _paidFocus.add(id) && _paidFocus.length <= 8) {
+          paid = 10;
+          _coins(10, 'Focus session', now);
+        }
+        if (params['kind'] == 'focus') _qAdd('focus', 1, now);
+        out = {'paid': paid};
+      case 'pet.gift.claim':
+        final g = p['gift_ready'];
+        if (g == null) throw _PetRefused('No gift right now');
+        p['gift_ready'] = null;
+        final n = g == 'golden' ? 25 : 1 + _r.nextInt(5);
+        _coins(n, g == 'golden' ? 'Golden gift' : 'A gift from ${p['name']}', now, 'gift');
+        out = {'coins': n};
+      case 'pet.highfive':
+        _xp(1, now);
+      case 'pet.game.start':
+        final why = _laserWhy();
+        if (why != null) throw _PetRefused(const {'asleep': 'Asleep', 'sulking': 'Sulking', 'tired': 'Too tired'}[why]!, 'busy');
+        _petAdd('energy', -12);
+        touch();
+        _petLog('Chased the laser dot', now);
+        final id = 'demo${++_petIds}';
+        _laserRounds[id] = now;
+        out = {'round': id, 'seconds': 30};
+      case 'pet.game.finish':
+        final started = _laserRounds.remove(params['round']);
+        if (started == null) throw _PetRefused('That round is over');
+        final score = ((params['score'] as num?) ?? 0).toInt().clamp(0, 60);
+        final l = Map<String, dynamic>.from((p['laser'] as Json?) ?? {});
+        final day = DateTime.fromMillisecondsSinceEpoch(now).toIso8601String().substring(0, 10);
+        if (_laserDay != day) {
+          _laserDay = day;
+          _laserPlayed = 0;
+        }
+        final paidRound = _laserPlayed < 3;
+        _laserPlayed++;
+        final coins = paidRound ? min(score ~/ 2, 10) : 0;
+        if (coins > 0) _coins(coins, 'Laser chase: $score points', now);
+        final best = ((l['best'] as num?) ?? 0).toInt();
+        l['best'] = max(best, score);
+        l['paid_today'] = min(_laserPlayed, 3);
+        p['laser'] = l;
+        _xp(3, now);
+        _petAdd('fun', 20);
+        _qAdd('laser', score, now, max_: true);
+        _qAdd('play', 30, now);
+        out = {'coins': coins, 'score': score, 'best': l['best'], 'new_best': score > best, 'paid_round': paidRound};
+      case 'pet.debug':
+        switch (params['op']) {
+          case 'focus':
+            _coins(10, 'Focus session', now);
+            _qAdd('focus', 1, now);
+          case 'commit':
+            _coins(2, 'Commit', now);
+          case 'print':
+            _coins(15, '3D print finished', now);
+          case 'coins':
+            _coins(((params['n'] as num?) ?? 50).toInt(), 'Test coins', now);
+          case 'level':
+            final l = ((params['n'] as num?) ?? 1).toInt().clamp(1, 10);
+            final want = _xpLevels[l - 1];
+            final xp = ((p['xp'] as num?) ?? 0).toInt();
+            if (want > xp) _xp(want - xp, now);
+          case 'day':
+            _dayShift++;
+            p['gift_ready'] = _levelFor(((p['xp'] as num?) ?? 0).toInt()) >= 4 ? 'daily' : null;
+        }
       case 'pet.settings':
         final s = Map<String, dynamic>.from((p['settings'] as Json?) ?? {});
         for (final e in params.entries) {
@@ -331,6 +667,11 @@ class DemoSource {
     _petPublish(now);
     return out;
   }
+}
+
+class _PetRefused implements Exception {
+  _PetRefused(this.message, [this.code = 'bad_request']);
+  final String message, code;
 }
 
 const _timeKeys = {

@@ -598,8 +598,143 @@ class PetSettings {
 class PetItem {
   PetItem(Json j)
       : id = _i(j['id']) ?? 0,
-        at = _i(j['at']) ?? 0;
+        at = _i(j['at']) ?? 0,
+        food = (j['food'] as String?) ?? 'kibble';
   final int id, at;
+
+  /// Bowls: kibble | tuna | chicken.
+  final String food;
+}
+
+/// Something in the cat's shop (from the laptop's tuning file; prices never live in the app).
+class PetShopItem {
+  PetShopItem(Json j)
+      : id = (j['id'] as String?) ?? '',
+        name = (j['name'] as String?) ?? '',
+        price = _i(j['price']) ?? 0,
+        use = (j['use'] as String?) ?? _legacyUse[j['id']],
+        slot = j['slot'] as String?,
+        fun = _i(j['fun']),
+        xp = _i(j['xp']);
+  final String id, name;
+  final int price;
+
+  /// Toys: roll | pounce | hide. Furniture: nap | scratch | sit | climb. Null for food/accessories.
+  final String? use;
+
+  /// Accessories: head | neck | face.
+  final String? slot;
+
+  /// Food: fun and bond XP when eaten.
+  final int? fun, xp;
+
+  /// Before the agent sent `use` (the first six items).
+  static const _legacyUse = {'yarn': 'roll', 'mouse': 'pounce', 'box': 'hide', 'bed': 'nap', 'post': 'climb', 'perch': 'sit'};
+}
+
+class PetCatalog {
+  PetCatalog(Json j)
+      : food = _items(j['food']),
+        toys = _items(j['toys']),
+        furniture = _items(j['furniture']),
+        accessories = _items(j['accessories']);
+  static List<PetShopItem> _items(Object? v) => [for (final x in (v as List?) ?? const []) PetShopItem(x as Json)];
+  final List<PetShopItem> food, toys, furniture, accessories;
+
+  PetShopItem? find(String id) =>
+      [...food, ...toys, ...furniture, ...accessories].where((i) => i.id == id).firstOrNull;
+
+  /// How a toy or a piece of furniture is used (see [PetShopItem.use]).
+  String? useOf(String id) => find(id)?.use ?? PetShopItem._legacyUse[id];
+
+  bool isAccessory(String id) => accessories.any((i) => i.id == id);
+}
+
+/// A furniture item placed on one screen's page: card = the card's index in reading order.
+class PetPlace {
+  PetPlace(Json j)
+      : item = (j['item'] as String?) ?? '',
+        page = (j['page'] as String?) ?? '',
+        card = _i(j['card']) ?? 0,
+        fx = (_d(j['fx']) ?? .5).clamp(0.0, 1.0);
+  final String item, page;
+  final int card;
+  final double fx;
+}
+
+/// Coins landing, a level-up, a gift... Each screen reacts once per id.
+class PetEvent {
+  PetEvent(Json j)
+      : id = _i(j['id']) ?? 0,
+        type = (j['type'] as String?) ?? 'coins',
+        coins = _i(j['coins']) ?? 0,
+        text = (j['text'] as String?) ?? '',
+        at = _i(j['at']) ?? 0,
+        level = _i(j['level']),
+        unlock = j['unlock'] as String?;
+  final int id, coins, at;
+  final String type, text;
+  final int? level;
+  final String? unlock;
+}
+
+class PetStreak {
+  PetStreak(Json j)
+      : days = _i(j['days']) ?? 0,
+        todayFed = (j['today_fed'] as bool?) ?? false,
+        todayPlayed = (j['today_played'] as bool?) ?? false,
+        nextDays = _i((j['next'] as Json?)?['days']),
+        nextCoins = _i((j['next'] as Json?)?['coins']);
+  final int days;
+  final bool todayFed, todayPlayed;
+  final int? nextDays, nextCoins;
+}
+
+class PetQuest {
+  PetQuest(Json j)
+      : id = (j['id'] as String?) ?? '',
+        text = (j['text'] as String?) ?? '',
+        goal = _i(j['goal']) ?? 1,
+        progress = _i(j['progress']) ?? 0,
+        done = (j['done'] as bool?) ?? false;
+  final String id, text;
+  final int goal, progress;
+  final bool done;
+}
+
+class PetQuests {
+  PetQuests(Json j)
+      : day = (j['day'] as String?) ?? '',
+        items = [for (final q in (j['items'] as List?) ?? const []) PetQuest(q as Json)],
+        bonusDone = (j['bonus_done'] as bool?) ?? false,
+        resetsAt = _i(j['resets_at']) ?? 0;
+  final String day;
+  final List<PetQuest> items;
+  final bool bonusDone;
+  final int resetsAt;
+}
+
+class PetLaser {
+  PetLaser(Json j)
+      : best = _i(j['best']) ?? 0,
+        paidToday = _i(j['paid_today']) ?? 0,
+        paidMax = _i(j['paid_max']) ?? 3,
+        canStart = (j['can_start'] as bool?) ?? true,
+        why = j['why'] as String?;
+  final int best, paidToday, paidMax;
+  final bool canStart;
+  final String? why;
+}
+
+/// `rules.laser`: round length, reach (cat widths) and combo rules.
+class PetLaserRules {
+  PetLaserRules(Json j)
+      : seconds = _i(j['seconds']) ?? 30,
+        hitRadius = _d(j['hit_radius']) ?? .45,
+        comboCards = _i(j['combo_cards']) ?? 3,
+        comboMult = _i(j['combo_mult']) ?? 2;
+  final int seconds, comboCards, comboMult;
+  final double hitRadius;
 }
 
 class PetDiary {
@@ -630,7 +765,30 @@ class PetData implements TopicData {
         bondName = (j['bond_name'] as String?) ?? '',
         bowl = j['bowl'] is Map ? PetItem(j['bowl'] as Json) : null,
         treats = [for (final t in (j['treats'] as List?) ?? const []) PetItem(t as Json)],
-        diary = [for (final d in (j['diary'] as List?) ?? const []) PetDiary(d as Json)];
+        diary = [for (final d in (j['diary'] as List?) ?? const []) PetDiary(d as Json)],
+        coins = _i(j['coins']) ?? 0,
+        xp = _i(j['xp']) ?? 0,
+        levelXp = _i(j['level_xp']) ?? 0,
+        nextXp = _i(j['next_xp']),
+        unlocked = {for (final u in (j['unlocked'] as List?) ?? const []) u as String},
+        owned = {for (final o in (j['owned'] as List?) ?? const []) o as String},
+        wearing = j['wearing'] as String?,
+        placements = {
+          for (final e in ((j['placements'] as Json?) ?? const {}).entries)
+            e.key: [for (final p in (e.value as List?) ?? const []) PetPlace(p as Json)],
+        },
+        giftReady = j['gift_ready'] as String?,
+        streak = PetStreak((j['streak'] as Json?) ?? const {}),
+        quests = PetQuests((j['quests'] as Json?) ?? const {}),
+        laser = PetLaser((j['laser'] as Json?) ?? const {}),
+        events = [for (final e in (j['events'] as List?) ?? const []) PetEvent(e as Json)],
+        catalog = PetCatalog((j['catalog'] as Json?) ?? const {}),
+        unlockLevels = {
+          for (final e in ((((j['rules'] as Json?) ?? const {})['unlocks'] as Json?) ?? const {}).entries)
+            e.key: (e.value as num).toInt(),
+        },
+        laserRules = PetLaserRules(((((j['rules'] as Json?) ?? const {})['laser']) as Json?) ?? const {}),
+        debug = (j['debug'] as bool?) ?? false;
   @override
   final TopicStatus status;
   @override
@@ -648,6 +806,41 @@ class PetData implements TopicData {
   final PetItem? bowl;
   final List<PetItem> treats;
   final List<PetDiary> diary;
+
+  // ---- the game (coins, shop, bond levels)
+  final int coins, xp, levelXp;
+
+  /// XP this level needs in all (null at level 10).
+  final int? nextXp;
+
+  /// Unlocked bond behaviours: blink come gift music_nap highfive greet follow golden best_friends.
+  final Set<String> unlocked;
+  final Set<String> owned;
+  final String? wearing;
+
+  /// Furniture per screen ("phone", "desk").
+  final Map<String, List<PetPlace>> placements;
+
+  /// null | "daily" | "golden": the cat has a gift to bring.
+  final String? giftReady;
+  final PetStreak streak;
+  final PetQuests quests;
+  final PetLaser laser;
+
+  /// Laser chase rules from the laptop's tuning file.
+  final PetLaserRules laserRules;
+
+  /// Newest last or first, ids increase; each screen handles each id once.
+  final List<PetEvent> events;
+  final PetCatalog catalog;
+
+  /// Bond level each unlock arrives at.
+  final Map<String, int> unlockLevels;
+
+  /// The laptop runs in mock mode: show the Test tools.
+  final bool debug;
+
+  bool has(String unlock) => unlocked.contains(unlock);
 }
 
 // ----------------------------------------------------------------- registry

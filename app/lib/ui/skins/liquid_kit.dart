@@ -195,15 +195,18 @@ class _GlassPainter extends CustomPainter {
 /// `.glass.card`: padding 12/16, radius 26; tappable when [onTap] is set. Its top edge is a
 /// ledge for the desk pet; [warm] marks the laptop-load card, where the cat likes to nap.
 class LqCard extends StatelessWidget {
-  const LqCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 12), this.warm = false});
+  const LqCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 12), this.warm = false, this.music = false});
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets padding;
-  final bool warm;
+
+  /// [warm]: the laptop-load card (the cat's favourite nap spot); [music]: now playing
+  /// (a nap spot from bond level 5).
+  final bool warm, music;
 
   @override
   Widget build(BuildContext context) {
-    final c = PetLedge(warm: warm, child: LqGlass(padding: padding, child: child));
+    final c = PetLedge(warm: warm, music: music, child: LqGlass(padding: padding, child: child));
     return onTap == null ? c : Press(onTap: onTap, scale: .985, child: c);
   }
 }

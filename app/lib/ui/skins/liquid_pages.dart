@@ -155,6 +155,7 @@ class _Home extends ConsumerWidget {
     final pos = m == null ? 0 : m.positionNow(now, skewMs: skew);
     return LqCard(
       onTap: onTap,
+      music: true, // the cat naps here from bond level 5
       child: Row(children: [
         AspectRatio(
           aspectRatio: 1,
