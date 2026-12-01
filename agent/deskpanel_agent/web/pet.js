@@ -368,7 +368,15 @@ function call() {
 /* tell = false when the agent already knows (woken event, or woken on another screen) */
 function wakeUp(tell = true) { if (pet.asleep) { pet.asleep = false; if (tell) ev('wake'); if (pet.cur && pet.cur.until) pet.cur = null; } }
 /* drop whatever it was doing; anything mid-air finishes its arc first */
-function interrupt() { if (pet.held) return; const c = pet.cur; pet.steps = []; if (c && (c.type === 'jump' || c.type === 'climb' || c.type === 'fall')) return; if (c && c.cleanup) c.cleanup(); pet.cur = null; }
+function interrupt() {
+  if (pet.held) return; const c = pet.cur;
+  if (c && (c.type === 'jump' || c.type === 'climb' || c.type === 'fall')) {
+    /* mid-air finishes its arc; mid-climb also finishes getting on top, or it'd hang off the card's side and fall */
+    const hanging = c.type === 'climb' || (c.type === 'jump' && c.grab), top = hanging ? pet.steps.findIndex(s => s.type === 'jump' && s.plat) : -1;
+    pet.steps = top < 0 ? [] : pet.steps.slice(0, top + 1); return;
+  }
+  pet.steps = []; if (c && c.cleanup) c.cleanup(); pet.cur = null;
+}
 
 /* ---------- touching the cat ---------- */
 function stroke() {

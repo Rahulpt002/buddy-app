@@ -667,8 +667,16 @@ class PetEngine extends ChangeNotifier {
   void interrupt() {
     if (held) return;
     final c = cur;
+    if (c != null && (c.type == 'jump' || c.type == 'climb' || c.type == 'fall')) {
+      // Mid-air finishes its arc first. Mid-climb (leaping at a card's side or going up it),
+      // it also finishes getting on top: dropping the rest of the climb leaves it hanging off
+      // the side with nothing to stand on, so it falls.
+      final hanging = c.type == 'climb' || (c.type == 'jump' && c.grab != null);
+      final top = hanging ? steps.indexWhere((s) => s.type == 'jump' && s.plat != null) : -1;
+      steps = top < 0 ? [] : steps.sublist(0, top + 1);
+      return;
+    }
     steps = [];
-    if (c != null && (c.type == 'jump' || c.type == 'climb' || c.type == 'fall')) return;
     c?.cleanup?.call();
     cur = null;
   }

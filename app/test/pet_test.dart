@@ -182,7 +182,10 @@ void main() {
     var climbed = false, fell = false, reached = false;
     for (var i = 0; i < 8 * 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      if (e.cur?.type == 'climb') climbed = true;
+      if (e.cur?.type == 'climb') {
+        climbed = true;
+        e.interrupt(); // a mood change, food or a tap mid-climb
+      }
       if (climbed && !reached && e.cur?.type == 'fall') fell = true;
       if (climbed && e.plat != null && (e.plat!.y - tp.y).abs() < 1) reached = true;
     }
