@@ -70,6 +70,9 @@ class CatPainter extends CustomPainter {
     this.tilt = 0,
     this.shadow = true,
     this.shadowStyle = catShadow,
+    this.beat,
+    this.groove = 1,
+    this.rise = 1,
   });
 
   final CatLook look;
@@ -80,6 +83,16 @@ class CatPainter extends CustomPainter {
   final bool shadow;
   final Shadow shadowStyle;
 
+  /// Dancing (flag `dance`): the music's beat count (beat n is at n.0; the fraction is the phase).
+  /// Bounce, sway, head bob, tail and a raised paw all land on the beats. Null = not dancing.
+  final double? beat;
+
+  /// How big the dance moves are, 0..1 (the music's loudness; a steady groove is smaller).
+  final double groove;
+
+  /// Dancing on two legs (flag `up`): 0 = on four legs .. 1 = fully upright (the hop between).
+  final double rise;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
@@ -89,7 +102,7 @@ class CatPainter extends CustomPainter {
       c.save();
       c.translate(dx, dy);
       c.scale(k);
-      _Cat(c, look, t, since, eye, tilt).draw();
+      _Cat(c, look, t, since, eye, tilt, beat, groove, rise).draw();
       c.restore();
     }
 
@@ -194,10 +207,34 @@ const _deg = math.pi / 180;
 // ------------------------------------------------------------------ the cat
 
 class _Cat {
-  _Cat(this.c, this.look, this.t, this.since, this.eye, this.tilt);
+  _Cat(this.c, this.look, this.t, this.since, this.eye, this.tilt, [this.beat, this.groove = 1, this.rise = 1]);
   final Canvas c;
   final CatLook look;
   final double t, since, tilt;
+  final double? beat;
+  final double groove, rise;
+
+  /// The dance move (flag `mv-<name>`), '' for the plain bounce / paw / spin.
+  String get move {
+    for (final fl in look.flags) {
+      if (fl.startsWith('mv-')) return fl.substring(3);
+    }
+    return '';
+  }
+
+  /// Dancing on its hind legs (flag `up`), [rise] of the way up.
+  bool get upright => dancing && f('up');
+  double get _r => upright ? rise.clamp(0.0, 1.0) : 0.0;
+  late final DanceFrame dm = danceFrame(move, beat ?? 0, groove.clamp(0.0, 1.0), t);
+
+  /// Dancing to a beat (see [CatPainter.beat]).
+  bool get dancing => beat != null && f('dance');
+
+  /// -1..1, swinging from one side on a beat to the other on the next.
+  double get swing => math.sin(math.pi * (beat! - .5));
+
+  /// 1 right on a beat, fading to 0 by the next one (the accent).
+  double get accent => math.exp(-(beat! - beat!.floorToDouble()) * 9);
   final Offset eye;
 
   bool f(String flag) => look.flags.contains(flag);
@@ -247,6 +284,7 @@ class _Cat {
     // .c-inner: rotate(--tilt) about 70,104; .vert: rotate(-90deg)
     final inner = f('vert') ? -90.0 : tilt;
     void body() => _bob(() {
+          if (upright) return _upright();
           switch (look.pose) {
             case CatPose.stand:
               _stand();
@@ -273,6 +311,18 @@ class _Cat {
 
   /// .c-bob: stretch (one-shot) > crouch wiggle > run/walk bob > puff (static).
   void _bob(void Function() body) {
+    if (dancing) {
+      // a hop between beats and a squash right on each one, leaning to alternate sides
+      final g = groove.clamp(0.0, 1.0);
+      final ph = beat! - beat!.floorToDouble();
+      final hop = -g * 5.5 * dm.hop * math.sin(math.pi * ph) - 6 * rise * (1 - rise) * 4 * (upright ? 1 : 0);
+      final a = accent;
+      return around(70, 104, () {
+        c.translate(0, hop);
+        rot(g * 7 * swing * dm.sway);
+        c.scale(1 + g * .05 * a * dm.squash, 1 - g * .09 * a * dm.squash);
+      }, body);
+    }
     if (f('stretch')) {
       // catStretch 1.6s ease-in-out both: 0%,100% none; 45%,70% scale(1.16,.86) skewX(-8deg)
       final p = (since / 1.6).clamp(0.0, 1.0);
@@ -339,6 +389,8 @@ class _Cat {
       deg = -20;
     } else if (f('spin')) {
       deg = -42;
+    } else if (dancing) {
+      deg = 4 + groove.clamp(0.0, 1.0) * 16 * swing + dm.tail; // in time with the music
     } else if (mood == 'angry' || f('puff')) {
       deg = _lerp(-12, 12, _alt(t, .32));
     } else if (mood == 'sad') {
@@ -374,6 +426,9 @@ class _Cat {
     } else if (f('spin')) {
       final runA = name == 'nr' || name == 'lr';
       rotDeg = runA ? _keys(t, .26, const [(0, 44), (.5, -30), (1, 44)]) : _keys(t, .26, const [(0, -44), (.5, 30), (1, -44)]);
+    } else if (dancing && move == 'moon') {
+      // moonwalk: the legs walk forwards in time while the cat slides backwards
+      rotDeg = (aGroup ? 1 : -1) * 26 * swing;
     } else if (f('knead') && (name == 'nf' || name == 'lf')) {
       ty = _lerp(0, -6, _alt(t, .46, reverse: name == 'lf'));
     } else if (f('run')) {
@@ -393,11 +448,82 @@ class _Cat {
     });
   }
 
+  // ---------------------------------------------------------------- dancing on two legs
+
+  /// How far the body leans back about the hip when upright (degrees, counter-clockwise).
+  double get _upRot => -58 * _r;
+
+  /// Upright: the hind legs stand straight down on the ledge, the body rotates up about the hip,
+  /// the head stays level, and the front legs become arms on the body's two sides (so it reads
+  /// as dancing facing you): `armNear` is the right arm, `armFar` the left.
+  void _upright() {
+    final r = _r, d = dm;
+    c.save();
+    c.translate(20 * r + d.hipX * r, 0);
+    _hind(51, 77, 11, 25, 56, 80, d.legFar, far: true);
+    final arms = r >= .5;
+    around(46, 84, () => rot(_upRot + d.lean * r), () {
+      _standTail();
+      if (!arms) _leg('lf', 81, 86, 80, far: true);
+      ellipse(64, 72, 31, 19, _fur);
+      ellipse(62, 86, 24, 7, _fur2);
+      for (final (x, y, rr) in const [(40.0, 66.0, 9.0), (36.0, 75.0, 8.0), (50.0, 87.5, 7.0), (62.0, 89.5, 7.0), (74.0, 88.5, 7.0), (52.0, 57.0, 7.0), (66.0, 55.0, 7.0)]) {
+        circle(x, y, rr, _fur);
+      }
+      circle(45, 80, 9.5, _fur);
+      circle(92, 80, 8.5, _fur);
+      circle(88, 77, 11, _wh);
+      circle(93, 68, 10, _wh);
+      circle(85, 63, 8.5, _wh);
+      if (!arms) _leg('nf', 88, 94, 84);
+      _headPos();
+    });
+    _hind(40, 80, 12, 24, 46, 84, d.legNear);
+    if (arms) {
+      // shoulders on the torso's left and right edges, moving with the lean
+      final l = d.lean * r * _deg;
+      Offset sh(double dx, double dy) =>
+          Offset(46 + dx * math.cos(l) - dy * math.sin(l), 84 + dx * math.sin(l) + dy * math.cos(l));
+      _arm(sh(-14, -34), d.armFar, far: true);
+      _arm(sh(26, -36), d.armNear);
+    }
+    c.restore();
+  }
+
+  /// A hind leg standing straight down (screen frame), knee bounce / twist by [deg].
+  void _hind(double x, double y, double w, double h, double px, double py, double deg, {bool far = false}) {
+    around(px, py, () => rot(deg), () {
+      c.drawRRect(rrect(x, y, w, h, w / 2), Paint()..color = far ? const Color(0xFFE9DDCC) : _fur);
+      if (!far) ellipse(x + 6.8, 101.6, 7.4, 3.7, _paw);
+    });
+  }
+
+  /// An arm from [shoulder], at angle [a] on screen (degrees clockwise from hanging straight
+  /// down: -90 points right, 90 left, 180 straight up), with a paw at the end.
+  void _arm(Offset shoulder, double a, {bool far = false}) {
+    const len = 29.0, w = 11.0;
+    around(shoulder.dx, shoulder.dy, () => rot(a), () {
+      final col = far ? const Color(0xFFF1E7D9) : _fur;
+      c.drawRRect(rrect(shoulder.dx - w / 2, shoulder.dy - 3, w, len, w / 2), Paint()..color = col);
+      c.drawRRect(
+          rrect(shoulder.dx - w / 2, shoulder.dy - 3, w, len, w / 2),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .8
+            ..color = const Color(0xFFE4D8C6));
+      ellipse(shoulder.dx, shoulder.dy + len - 4, 6.6, 5.2, far ? const Color(0xFFEAD7BF) : _paw);
+    });
+  }
+
   // ---------------------------------------------------------------- sitting body
 
   void _sit() {
     final flick = mood == 'angry' || f('away');
-    final deg = flick ? _lerp(-9, 12, _alt(t, .28)) : _lerp(-4, 7, _alt(t, 2.2));
+    final deg = flick
+        ? _lerp(-9, 12, _alt(t, .28))
+        : dancing
+            ? 2 + groove.clamp(0.0, 1.0) * 12 * swing
+            : _lerp(-4, 7, _alt(t, 2.2));
     around(92, 98, () => rot(deg), () {
       stroke(_p('M89 99 C 110 103 121 90 110 77'), _tail, 15);
       stroke(_p('M91 97 C 107 100 115 90 108.500 80'), _cream2, 6.5);
@@ -423,7 +549,8 @@ class _Cat {
         c.scale(1.16);
       } else if (paw) {
         c.translate(9, -8);
-        rot(-120);
+        // dancing: the raised paw waves in time
+        rot(dancing ? -120 + groove.clamp(0.0, 1.0) * 20 * swing : -120);
       } else if (groom) {
         rot(-172);
         c.translate(1, 3);
@@ -461,7 +588,9 @@ class _Cat {
   void _headPos() {
     // .head-pos about 102,52 — eat (latest) > vert > pose
     around(102, 52, () {
-      if (f('scratch')) {
+      if (upright) {
+        rot(-(_upRot + dm.lean * _r)); // stays level while the body leans back
+      } else if (f('scratch')) {
         rot(22);
       } else if (f('eat')) {
         c.translate(5, 23);
@@ -479,7 +608,17 @@ class _Cat {
 
   /// .head: bop (later rule) > groom lick.
   void _headAnim() {
-    if (f('bop')) {
+    if (dancing) {
+      // nods down on each beat and tilts against the body's lean (or the move's own head)
+      final g = groove.clamp(0.0, 1.0);
+      if (dm.head != null) {
+        rot(dm.head!);
+        c.translate(0, dm.headY);
+      } else {
+        rot(-g * 9 * swing);
+        c.translate(0, g * 3 * accent);
+      }
+    } else if (f('bop')) {
       rot(_lerp(-5, 5, _alt(t, .5)));
     } else if (f('groom')) {
       final k = _alt(t, .42);
@@ -501,6 +640,10 @@ class _Cat {
       case CatExpr.neutral:
         erR = _keys(t, 7, const [(0, 0), (.91, 0), (.93, 14), (.95, -4), (.97, 10), (1, 0)]);
       default:
+    }
+    if (dancing && dm.ears != 0) {
+      elR += dm.ears;
+      erR -= dm.ears;
     }
     around(92, 30, () {
       rot(elR);
@@ -708,7 +851,8 @@ class _Cat {
   }
 
   void _eye(double cx, {required bool left}) {
-    final closed = x == CatExpr.happy || x == CatExpr.sleep;
+    final wink = f('wink') && !left;
+    final closed = x == CatExpr.happy || x == CatExpr.sleep || wink;
     final ball = Rect.fromCenter(center: Offset(cx, 48), width: 11.2, height: 10.8);
     if (!closed) {
       c.save();
@@ -759,12 +903,102 @@ class _Cat {
       }
     } else {
       final a = _n(cx - 5), b = _n(cx + 5), m = _n(cx);
-      if (x == CatExpr.happy) {
+      if (x == CatExpr.happy || wink) {
         stroke(_p('M$a 49.6 Q$m 43.6 $b 49.6'), const Color(0xFF5E4E44), 1.9);
       } else {
         stroke(_p('M$a 47.4 Q$m 51 $b 47.4'), const Color(0xFF5E4E44), 1.7);
       }
     }
+  }
+}
+
+// ------------------------------------------------------------------ dance moves
+
+/// One dance frame: the angles a move calls for at a beat (degrees; arms on screen, clockwise
+/// from hanging down: -90 points right, 90 left, 180 up; `armNear` is the right arm). Every key pose lands ON a beat; between beats
+/// the limbs ease from one to the next.
+class DanceFrame {
+  DanceFrame({
+    this.armNear = -20,
+    this.armFar = 20,
+    this.lean = 0,
+    this.hipX = 0,
+    this.legNear = 0,
+    this.legFar = 0,
+    this.head,
+    this.headY = 0,
+    this.ears = 0,
+    this.tail = 0,
+    this.hop = 1,
+    this.sway = 1,
+    this.squash = 1,
+  });
+  final double armNear, armFar, lean, hipX, legNear, legFar, headY, ears, tail, hop, sway, squash;
+
+  /// Head rotation (null = the default nod and tilt).
+  final double? head;
+}
+
+/// Moves danced upright (flag `up`); the rest are on four legs or sitting.
+const uprightMoves = {'hop2', 'disco', 'air', 'clap', 'robot', 'floss', 'twist', 'shimmy', 'jazz'};
+
+/// What [move] looks like at [beat] (beat n at n.0) with moves [g] big (0..1); [t] = seconds.
+DanceFrame danceFrame(String move, double beat, double g, double t) {
+  final n = beat.floor(), ph = beat - n;
+  final e = _ease(ph);
+  // -1..1, at one side on a beat and the other on the next
+  final sw = math.sin(math.pi * (beat - .5));
+  // pattern values held ON each beat, eased between: beat k is at p[k % len]
+  double keyed(List<double> p) {
+    final a = p[n % p.length], b = p[(n + 1) % p.length];
+    return a + (b - a) * e;
+  }
+
+  // snaps to the new value in the first 12% of the beat, then holds (robot)
+  double snap(List<double> p) {
+    final a = p[(n - 1) % p.length], b = p[n % p.length];
+    return a + (b - a) * _ease((ph / .12).clamp(0.0, 1.0));
+  }
+
+  final k = .55 + .45 * g; // bigger music, bigger moves
+  switch (move) {
+    case 'hop2': // upright, bouncing, arms swinging opposite each other
+      return DanceFrame(armNear: -30 + 50 * sw * k, armFar: 30 + 50 * sw * k, lean: 4 * sw, legNear: 7 * sw, legFar: -7 * sw,
+          hop: 1.5, sway: .4);
+    case 'disco': // one paw points up and forward, then down across the body; hips sway
+      return DanceFrame(
+          armNear: keyed(const [-145, 35]), armFar: 35, lean: keyed(const [-9, 7]) * k, hipX: keyed(const [-2.5, 2.5]),
+          head: keyed(const [-10, 8]), sway: .3);
+    case 'air': // both paws up, waving side to side
+      return DanceFrame(armNear: -152 + 22 * sw * k, armFar: 152 + 22 * sw * k, lean: 5 * sw, sway: .4);
+    case 'clap': // paws meet in front of the chest on every beat
+      final together = (math.cos(2 * math.pi * ph) + 1) / 2;
+      return DanceFrame(armNear: _lerp(-70, 38, together), armFar: _lerp(70, -38, together), lean: -3 * together,
+          hop: .7, sway: .3);
+    case 'robot': // stiff right angles, snapping on the beat; the head ticks
+      const near = <double>[-90, 0, 180, -90, 0, -90, 180, -90];
+      const far = <double>[90, 180, 0, 90, 180, 0, 90, 0];
+      return DanceFrame(armNear: snap(near), armFar: snap(far), head: snap(const [-8, 6, 0, -5]), hop: .25, sway: 0,
+          squash: .3);
+    case 'floss': // both arms swing front and back while the hips go the other way
+      return DanceFrame(armNear: 48 * sw * k, armFar: 48 * sw * k, hipX: -5 * sw, lean: 4 * sw, sway: .2);
+    case 'twist': // hips and tail twist, paws at the sides
+      return DanceFrame(armNear: -42, armFar: 42, hipX: 4 * sw * k, lean: -8 * sw * k, tail: 26 * sw, legNear: 10 * sw,
+          legFar: -10 * sw, head: 6 * sw, hop: .5, sway: .2);
+    case 'shimmy': // a quick shoulder shake between the beats
+      final shake = math.sin(2 * math.pi * 4 * beat) * math.sin(math.pi * ph);
+      return DanceFrame(armNear: -62 + 14 * shake, armFar: 62 + 14 * shake, lean: 5 * shake * k, head: -3 * shake,
+          hop: .4, sway: .2);
+    case 'jazz': // paws out wide, shaking fast
+      final j = math.sin(2 * math.pi * t * 9);
+      return DanceFrame(armNear: -118 + 9 * j, armFar: 118 - 9 * j, lean: 3 * sw, head: 4 * sw, hop: .6, sway: .3);
+    case 'bang': // head banging on four legs: big nods on the beat, ears flopping
+      final nod = (math.cos(2 * math.pi * ph) + 1) / 2;
+      return DanceFrame(head: 4 + 24 * nod * k, headY: 3 * nod, ears: -24 * nod * k, hop: .5, sway: .4);
+    case 'moon': // sliding backwards while the legs walk forwards
+      return DanceFrame(hop: .15, sway: .1, squash: .3, head: -4 * sw);
+    default:
+      return DanceFrame();
   }
 }
 

@@ -3,6 +3,7 @@
 // also writes a contact sheet for eyeballing against the concept.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:deskpanel/ui/pet/cat_art.dart';
@@ -254,6 +255,59 @@ void main() {
     File(gameSheet!).writeAsBytesSync(png!.buffer.asUint8List());
   }, skip: gameSheet == null ? 'set GAME_SHEET to write the game contact sheet' : false);
 
+  final danceSheet = Platform.environment['DANCE_SHEET'];
+  test('dance contact sheet', () async {
+    // each move at 4 points of its beat cycle (on a beat, a quarter, half, the next beat), then the
+    // upright stance with every accessory, then a row at the phone's real size (~78 px wide)
+    const cw = 190.0, ch = 160.0, beats = [0.0, .25, .5, 1.0, 1.5];
+    const wears = [null, 'collar', 'bowtie', 'hat', 'bandana', 'scarf', 'crown', 'flowers', 'sunglasses', 'partyhat', 'hairbow', 'wizard', 'headphones'];
+    final cols = math.max(beats.length + 1, 7);
+    final h = (_danceRows.length + 2) * ch + 120;
+    final w = cw * cols;
+    final rec = ui.PictureRecorder(), c = Canvas(rec);
+    c.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF5A3FC0));
+    final line = Paint()
+      ..color = const Color(0x80FFFFFF)
+      ..strokeWidth = 1;
+    void label(String s, double x, double y) {
+      final tp = TextPainter(text: TextSpan(text: s, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 18)),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(c, Offset(x, y));
+    }
+
+    void cat(double x, double y, CatLook look, double b, {double size = 150}) {
+      c.save();
+      c.translate(x, y);
+      CatPainter(look: look, t: b / 2, since: (b % 4) / 2, beat: b, groove: .9, shadow: false)
+          .paint(c, Size(size, size * 110 / 140));
+      c.restore();
+    }
+
+    for (final (r, (name, pose, flags)) in _danceRows.indexed) {
+      final y = r * ch;
+      label(name, 8, y + 8);
+      c.drawLine(Offset(0, y + 20 + 150 * 110 / 140 * (104 / 110)), Offset(w, y + 20 + 150 * 110 / 140 * (104 / 110)), line);
+      for (final (i, b) in beats.indexed) {
+        cat(cw * (i + 1) + 10, y + 20, CatLook(pose: pose, expr: CatExpr.happy, flags: flags.split(' ').toSet(), wear: 'collar'), b);
+      }
+    }
+    var y = _danceRows.length * ch;
+    label('upright + each accessory', 8, y + 2);
+    for (final (i, wear) in wears.indexed) {
+      cat(10 + i * (w - 20) / wears.length, y + 30, CatLook(pose: CatPose.stand, expr: CatExpr.happy, flags: const {'dance', 'up', 'mv-air'}, wear: wear), .5,
+          size: (w - 20) / wears.length);
+    }
+    y += ch;
+    label('1x (phone size)', 8, y + 2);
+    for (final (i, (_, pose, flags)) in _danceRows.indexed) {
+      cat(10 + i * 90.0, y + 40, CatLook(pose: pose, expr: CatExpr.happy, flags: flags.split(' ').toSet()), .25, size: 78);
+    }
+    final img = await rec.endRecording().toImage(w.round(), h.round());
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    File(danceSheet!).writeAsBytesSync(png!.buffer.asUint8List());
+  }, skip: danceSheet == null ? 'set DANCE_SHEET to write the dance contact sheet' : false);
+
   test('every shop item paints (both layers, rolling, animated)', () {
     final pet = jsonDecode(File('../shared/fixtures/pet.json').readAsStringSync()) as Map<String, dynamic>;
     final cat = pet['catalog'] as Map<String, dynamic>;
@@ -371,3 +425,21 @@ void main() {
     File(shopSheet!).writeAsBytesSync(png!.buffer.asUint8List());
   }, skip: shopSheet == null ? 'set SHOP_SHEET to write the shop contact sheet' : false);
 }
+
+/// Dance moves for the sheet: (label, pose, flags) — upright moves carry `up`.
+const _danceRows = <(String, CatPose, String)>[
+  ('bounce', CatPose.stand, 'dance'),
+  ('hop2', CatPose.stand, 'dance up mv-hop2'),
+  ('disco', CatPose.stand, 'dance up mv-disco'),
+  ('air', CatPose.stand, 'dance up mv-air'),
+  ('clap', CatPose.stand, 'dance up mv-clap'),
+  ('robot', CatPose.stand, 'dance up mv-robot'),
+  ('floss', CatPose.stand, 'dance up mv-floss'),
+  ('twist', CatPose.stand, 'dance up mv-twist'),
+  ('shimmy', CatPose.stand, 'dance up mv-shimmy'),
+  ('jazz', CatPose.stand, 'dance up mv-jazz'),
+  ('bang', CatPose.stand, 'dance mv-bang'),
+  ('moon', CatPose.stand, 'dance mv-moon'),
+  ('paw', CatPose.sit, 'dance paw'),
+];
+

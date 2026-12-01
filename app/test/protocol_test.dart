@@ -13,7 +13,9 @@ void main() {
 
   group('fixtures parse into typed models', () {
     for (final topic in allTopics) {
-      test(topic, () {
+      // media.beat's fixture comes from the agent's next fixture run; until then it's skipped
+      final pending = topic == 'media.beat' && !File('${dir.path}/$topic.json').existsSync();
+      test(topic, skip: pending ? 'no agent fixture yet' : false, () {
         final f = File('${dir.path}/$topic.json');
         expect(f.existsSync(), isTrue, reason: 'missing ${f.path}');
         final data = parseTopic(topic, jsonDecode(f.readAsStringSync()) as Json);
@@ -41,6 +43,19 @@ void main() {
     final w = LimitWindow({'used_pct': 90, 'resets_at': 1000});
     expect(w.isExpired(DateTime.fromMillisecondsSinceEpoch(999)), isFalse);
     expect(w.isExpired(DateTime.fromMillisecondsSinceEpoch(1000)), isTrue);
+  });
+
+  test('media.beat: beats from the anchor, phase, and when it is sure enough to dance', () {
+    final b = MediaBeat({'status': 'ok', 'live': true, 'bpm': 120.0, 'anchor_ms': 10000, 'conf': .6, 'level': .4});
+    expect(b.usable, isTrue);
+    expect(b.beatAt(10000), 0);
+    expect(b.beatAt(10500), 1); // 120 BPM: a beat every 500 ms
+    expect(b.beatAt(11250), 2.5);
+    expect(b.beatAt(9500), -1);
+    expect(MediaBeat({'status': 'ok', 'live': true, 'bpm': 120.0, 'anchor_ms': 1, 'conf': .1}).usable, isFalse);
+    expect(MediaBeat({'status': 'ok', 'live': false}).usable, isFalse);
+    expect(MediaBeat({'status': 'ok', 'live': true, 'bpm': 400.0, 'anchor_ms': 1, 'conf': .9}).usable, isFalse);
+    expect(parseTopic('media.beat', {'status': 'unsupported', 'message': 'macOS 14.2+'}), isA<StatusOnly>());
   });
 
   test('media position interpolates while playing and clamps to duration', () {

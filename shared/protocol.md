@@ -103,6 +103,7 @@ Pages render a setup/empty state for anything other than `ok`.
 | `github` | every 15 min | GitHub GraphQL (cached) |
 | `shortcuts` | on change (mic/sound mute, volume) + every 5 s | OS audio APIs |
 | `calendar` | every 15 min | optional ICS URL (device calendar is read on the phone) |
+| `media.beat` | ~2 / s while subscribed (the phone's Music tab) | CoreAudio process tap on Spotify / Apple Music + beat tracking, in a Swift helper on the Mac |
 | `pet` | on every change (needs re-checked every 5 s, published when a rounded value or the mood changes, at least once a minute) | the agent's own store (the desk cat) |
 
 Weather and Timer are app-only and use no topic.
@@ -232,6 +233,15 @@ Tile catalog = built-ins + `[[shortcuts.custom]]` from agent config. The phone s
 `{"status":"ok"|"unconfigured","events":[{"id":"…","title":"…","start":…,"end":…,"all_day":false,
 "location":"Zoom","calendar":"Work","color":"#4A7DFF"}]}` — merged on the phone with
 device-calendar events.
+
+### `media.beat`
+`{"status":"ok","live":true,"bpm":123.4,"anchor_ms":…,"conf":0.62,"level":0.41}` or
+`{"status":"ok","live":false,"why":"quiet"|"no player"|"idle"}`; `unsupported` before macOS 14.2.
+`anchor_ms` is a recent beat on the agent's clock (beat k = anchor_ms + k·60000/bpm), `conf` 0–1 how
+sure the tempo is, `level` 0–1 loudness. The helper (`agent/deskpanel_agent/native/beat_tap.swift`,
+compiled on the Mac on first use into `~/.deskpanel/bin`) taps only the player apps' audio, keeps 8 s in
+memory and outputs only these numbers. It runs only while a screen subscribes. Needs macOS's audio
+recording permission for the app running the agent (Remote Trackpad); without it the tap hears silence.
 
 ### `pet`
 The desk cat drawn by the phone (Liquid) and the desk page. The agent owns what it feels, so

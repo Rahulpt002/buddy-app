@@ -4,7 +4,7 @@ enum PageId {
   claude('Claude', 'claude', {'claude'}),
   calendar('Calendar', 'calendar', {'calendar'}),
   weather('Weather', 'weather', {}),
-  music('Music', 'music', {'media', 'shortcuts'}), // shortcuts: the laptop's volume
+  music('Music', 'music', {'media', 'shortcuts', 'media.beat'}), // shortcuts: the laptop's volume; media.beat: the cat dances
   hotspot('Hotspot', 'hotspot', {'hotspot'}),
   timer('Timer', 'timer', {}),
   slack('Slack', 'slack', {'slack'}),

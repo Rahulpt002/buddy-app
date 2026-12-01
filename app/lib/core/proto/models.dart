@@ -263,6 +263,34 @@ class MediaData implements TopicData {
   }
 }
 
+/// The music's beat, heard on the laptop (topic `media.beat`): a CoreAudio tap on the player
+/// app, beat-tracked on the Mac. Beat k is at [anchorMs] + k * 60000 / [bpm] (agent clock).
+/// Not [live] while nothing is heard there (paused, playing on another device, no permission).
+class MediaBeat implements TopicData {
+  MediaBeat(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        live = (j['live'] as bool?) ?? false,
+        bpm = _d(j['bpm']),
+        anchorMs = _i(j['anchor_ms']),
+        conf = (_d(j['conf']) ?? 0).clamp(0.0, 1.0),
+        level = (_d(j['level']) ?? 0).clamp(0.0, 1.0);
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+  final bool live;
+  final double? bpm;
+  final int? anchorMs;
+  final double conf, level;
+
+  /// Sure enough of the tempo to dance on its beats.
+  bool get usable => live && conf >= .25 && anchorMs != null && bpm != null && bpm! >= 40 && bpm! <= 240;
+
+  /// Beats since the anchor at agent time [agentMs] (fractional: the phase).
+  double beatAt(int agentMs) => (agentMs - anchorMs!) * bpm! / 60000;
+}
+
 class MediaArt implements TopicData {
   MediaArt(Json j)
       : status = _status(j['status']),
@@ -856,6 +884,7 @@ TopicData parseTopic(String topic, Json j) {
     'claude' => ClaudeData(j),
     'media' => MediaData(j),
     'media.art' => MediaArt(j),
+    'media.beat' => MediaBeat(j),
     'hotspot' => HotspotData(j),
     'slack' => SlackData(j),
     'github' || 'gitlab' => GithubData(j), // same shape
@@ -869,5 +898,5 @@ TopicData parseTopic(String topic, Json j) {
 
 const allTopics = [
   'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
-  'calendar', 'headphones', 'pet',
+  'calendar', 'headphones', 'pet', 'media.beat',
 ];

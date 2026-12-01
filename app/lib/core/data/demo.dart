@@ -36,7 +36,18 @@ class DemoSource {
     }
     _rebase();
     _data.forEach(store.ingest);
+    _beat();
     _t = Timer.periodic(const Duration(seconds: 1), (_) => _step());
+  }
+
+  /// Demo stand-in for `media.beat`: a steady 120 BPM while the demo music plays.
+  final _beatAnchor = DateTime.now().millisecondsSinceEpoch;
+  void _beat() {
+    final playing = (_data['media']?['playing'] as bool?) ?? false;
+    store.ingest('media.beat', playing
+        ? {'status': 'ok', 'live': true, 'bpm': 120.0, 'anchor_ms': _beatAnchor, 'conf': .8,
+           'level': .55 + .2 * sin(_tick / 3)}
+        : {'status': 'ok', 'live': false, 'conf': 0.0, 'level': 0.0});
   }
 
   void stop() => _t?.cancel();
@@ -48,6 +59,7 @@ class DemoSource {
 
   void _step() {
     _tick++;
+    _beat();
     final s = _data['system'];
     if (s != null) {
       final cpu = s['cpu'] as Json, gpu = s['gpu'] as Json, h = s['history'] as Json;
@@ -101,6 +113,7 @@ class DemoSource {
           ..['position_ms'] = pos
           ..['position_at'] = now;
         store.ingest('media', m);
+        _beat();
       case final a when a.startsWith('pet.'):
         try {
           return ActionResult(true, result: _pet(action, params, now));
@@ -679,6 +692,7 @@ const _timeKeys = {
   'fetched_at', 'ts',
   'last_seen', 'updated', 'down_since', 'session_expires', // hotspot
   'happy_until', 'last_touch', 'beg_since', // pet
+  'anchor_ms', // media.beat
 };
 
 /// Fixtures were captured at [generatedAt]; shift every epoch-ms timestamp so the data

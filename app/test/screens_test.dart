@@ -80,7 +80,8 @@ Map<String, Json> loadFixtures() {
   final dir = Directory(Platform.environment['FIXTURES'] ?? '../shared/fixtures');
   final meta = jsonDecode(File('${dir.path}/_meta.json').readAsStringSync()) as Json;
   final data = <String, Json>{
-    for (final t in allTopics) t: jsonDecode(File('${dir.path}/$t.json').readAsStringSync()) as Json,
+    for (final t in allTopics)
+      if (File('${dir.path}/$t.json').existsSync()) t: jsonDecode(File('${dir.path}/$t.json').readAsStringSync()) as Json,
   };
   rebaseFixtures(data, meta['generated_at'] as int, DateTime.now());
   return data;
@@ -245,6 +246,31 @@ void main() {
             for (var i = 0; i < 4; i++) {
               await tester.pump(const Duration(milliseconds: 100));
             }
+          }
+        }
+        // DANCE=<beat> (with PAGE=music): the cat on its stage, dancing at that beat of a 120 BPM song.
+        final dance = Platform.environment['DANCE'];
+        if (dance != null) {
+          final container = ProviderScope.containerOf(tester.element(find.byType(DeskPanelHome)));
+          final e = container.read(petEngineProvider);
+          final b = double.parse(dance);
+          container.read(topicStoreProvider.notifier).ingest('media.beat', {
+            'status': 'ok', 'live': true, 'bpm': 120.0, 'conf': .8, 'level': .9,
+            'anchor_ms': DateTime.now().millisecondsSinceEpoch - (b * 500).round(),
+          });
+          // DANCEMOVE=<move>: dance just that move (air, disco, robot, bang, moon...)
+          e.choreo.only = Platform.environment['DANCEMOVE'];
+          final stage = e.plats.where((p) => p.bar).firstOrNull ?? e.floorP!;
+          e
+            ..interrupt()
+            ..plat = stage
+            ..x = (stage.x1 + stage.x2) / 2
+            ..y = stage.y
+            ..cur = null
+            ..steps = [PetStep('dance', x: (stage.x1 + stage.x2) / 2, lock: true)];
+          // long enough to hop up onto two legs for an upright move
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
           }
         }
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

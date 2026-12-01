@@ -75,7 +75,8 @@ class _NoCal extends DeviceCalendarNotifier {
 Map<String, Json> _fixtures() {
   const dir = '../shared/fixtures';
   final data = <String, Json>{
-    for (final t in allTopics) t: jsonDecode(File('$dir/$t.json').readAsStringSync()) as Json,
+    for (final t in allTopics)
+      if (File('$dir/$t.json').existsSync()) t: jsonDecode(File('$dir/$t.json').readAsStringSync()) as Json,
   };
   rebaseFixtures(data, (jsonDecode(File('$dir/_meta.json').readAsStringSync()) as Json)['generated_at'] as int,
       DateTime.now());

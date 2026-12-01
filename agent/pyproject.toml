@@ -36,7 +36,7 @@ deskpanel-agent = "deskpanel_agent.cli:main"
 include = ["deskpanel_agent*"]
 
 [tool.setuptools.package-data]
-deskpanel_agent = ["web/*"]  # the desk page
+deskpanel_agent = ["web/*", "native/*", "game/*.toml"]  # the desk page
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

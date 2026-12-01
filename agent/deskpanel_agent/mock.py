@@ -32,7 +32,7 @@ def _clamp(v: float, lo: float, hi: float) -> float:
 
 class MockProvider:
     topics = ("system", "network", "claude", "media", "media.art", "hotspot", "slack",
-              "github", "gitlab", "shortcuts", "calendar", "headphones")
+              "github", "gitlab", "shortcuts", "calendar", "headphones", "media.beat")
 
     def __init__(self) -> None:
         self.r = random.Random(42)
@@ -88,7 +88,7 @@ class MockProvider:
 
     async def start(self, hub: Hub) -> None:
         self.hub = hub
-        for fn in (self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
+        for fn in (self._pub_beat, self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
                    self._pub_art, self._pub_hotspot, self._pub_slack, self._pub_github, self._pub_gitlab,
                    self._pub_shortcuts, self._pub_calendar):
             fn()
@@ -112,6 +112,7 @@ class MockProvider:
             if n % 5 == 0:
                 self._pub_claude()
                 self._pub_media()
+                self._pub_beat()
                 self._pub_hotspot()
                 self._pub_shortcuts()
             if n % 180 == 0:  # a new DM every 3 minutes, to exercise the phone's auto-open
@@ -143,6 +144,15 @@ class MockProvider:
             self._set_track((self.track + 1) % len(TRACKS))
 
     # -------------------------------------------------------------- publishers
+
+    def _pub_beat(self) -> None:
+        """A steady 120 BPM while the fake music plays (beats on whole half-seconds)."""
+        if not self.playing:
+            self._pub("media.beat", {"status": "ok", "live": False, "why": "quiet"})
+            return
+        now = now_ms()
+        self._pub("media.beat", {"status": "ok", "live": True, "bpm": 120.0, "anchor_ms": now - now % 500,
+                                 "conf": 0.8, "level": 0.6})
 
     def _pub_headphones(self) -> None:
         self._pub("headphones", {"status": "ok", "connected": True, "name": "WH-1000XM6", "mode": self.hp_mode,
@@ -378,6 +388,7 @@ class MockProvider:
         self.pos_ms, self.pos_at = self._pos(), now_ms()
         self.playing = not self.playing
         self._pub_media()
+        self._pub_beat()
         return {"playing": self.playing}
 
     async def _next(self, params: dict, progress: Progress) -> None:

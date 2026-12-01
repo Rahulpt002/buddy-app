@@ -684,7 +684,7 @@ class _PetPainter extends CustomPainter {
     }
     final toy = e.toy;
     if (toy != null) {
-      _prop(canvas, toy.kind, toy.x, toy.y, e.u, front: false,
+      _prop(canvas, toy.kind, toy.x, toy.y, toy.use == 'hide' ? e.u : e.u * toyScale, front: false,
           angle: toy.kind == 'wand' ? math.sin(secs * 5) * .6 : toy.angle, flip: toy.vx < 0 && toy.kind != 'wand', t: secs);
     }
 
@@ -727,6 +727,10 @@ class _PetPainter extends CustomPainter {
       since: (t - e.lookAt) / 1000,
       eye: e.eye,
       tilt: e.vertical ? 0 : e.tilt,
+      // dancing on the Music page: every move lands on the song's beat
+      beat: e.look.flags.contains('dance') ? e.danceBeat : null,
+      groove: e.danceAmp,
+      rise: e.danceRise,
     ).paint(canvas, Size(cw, ch));
     canvas.restore();
     if (toy != null && propLayered.contains(toy.kind)) _prop(canvas, toy.kind, toy.x, toy.y, e.u, front: true, t: secs);
@@ -776,6 +780,27 @@ class _PetPainter extends CustomPainter {
       canvas.translate(cx, cy);
       canvas.scale(sc);
       switch (m.kind) {
+        case 'spark':
+          // a clap: little lines bursting out
+          final pnt = Paint()
+            ..color = const Color(0xFFFFF4B8)
+            ..strokeWidth = 2
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 6; i++) {
+            final a = i * math.pi / 3;
+            canvas.drawLine(Offset(math.cos(a) * 3, math.sin(a) * 3), Offset(math.cos(a) * 8, math.sin(a) * 8), pnt);
+          }
+        case 'sparkle':
+          // a four-point star (jazz hands)
+          final path = Path()
+            ..moveTo(0, -9)
+            ..quadraticBezierTo(1.4, -1.4, 9, 0)
+            ..quadraticBezierTo(1.4, 1.4, 0, 9)
+            ..quadraticBezierTo(-1.4, 1.4, -9, 0)
+            ..quadraticBezierTo(-1.4, -1.4, 0, -9)
+            ..close();
+          canvas.drawPath(path, Paint()..color = const Color(0xFFFFE27A));
+          canvas.drawCircle(Offset.zero, 2, Paint()..color = const Color(0xFFFFFFFF));
         case 'heart' || 'anger' || 'note':
           canvas.translate(-8, 0);
           const s = Size(16, 16);

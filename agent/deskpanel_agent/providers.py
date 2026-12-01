@@ -3,6 +3,7 @@ publishes a friendly status instead of data, so the phone shows a setup/empty st
 the agent keeps running."""
 from __future__ import annotations
 
+from .collectors.beat import BeatCollector
 from .collectors.calendar_ics import IcsCalendarCollector
 from .collectors.claude import ClaudeCollector
 from .collectors.github import GithubCollector
@@ -33,6 +34,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
         ClaudeCollector(cfg=cfg.claude),
         NetworkCollector(store, cfg.network.ping_host, cfg.network.ping_port),
         MediaCollector(),
+        BeatCollector(),
         HeadphonesCollector(),
         pet,
         ShortcutsCollector(store, cfg.shortcuts.custom),

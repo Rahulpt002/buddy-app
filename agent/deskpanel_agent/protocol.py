@@ -19,6 +19,7 @@ TOPICS = (
     "calendar",
     "headphones",
     "pet",
+    "media.beat",
 )
 
 ACTIONS = (
@@ -469,6 +470,17 @@ class CalendarData(TopicData):
     events: list[CalEvent] = Field(default_factory=list)
 
 
+class MediaBeat(TopicData):
+    """The beat of what's playing on this Mac (the desk cat dances to it). `anchor_ms` is a recent
+    beat on the agent's clock; beat k is at anchor_ms + k * 60000 / bpm."""
+    live: bool = False
+    bpm: float | None = None
+    anchor_ms: int | None = None
+    conf: float = 0.0
+    level: float = 0.0
+    why: str | None = None
+
+
 # ------------------------------------------------------------------ pet
 
 PetMood = Literal["happy", "playful", "content", "hungry", "sleepy", "sad", "angry"]
@@ -611,4 +623,5 @@ TOPIC_MODELS: dict[str, type[M]] = {
     "shortcuts": ShortcutsData,
     "calendar": CalendarData,
     "pet": PetData,
+    "media.beat": MediaBeat,
 }
