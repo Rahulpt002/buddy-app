@@ -554,3 +554,15 @@ String? hsSessionNote(HotspotData d, DateTime now) {
 extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
+
+/// Icon for where the music is heard (MediaData.outputKind).
+String outputIcon(String? kind) => switch (kind) {
+      'bluetooth' => 'headphones',
+      'airplay' => 'airplay',
+      'remote' => 'phone',
+      'usb' => 'speaker',
+      _ => 'monitor',
+    };
+
+/// "WH-1000XM6", "MacBook Air Speakers", "Another device"; "Laptop" from older agents.
+String outputLabel(MediaData m) => m.outputName ?? 'Laptop';

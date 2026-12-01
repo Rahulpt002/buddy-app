@@ -13,6 +13,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'diorama_pages.dart';
 
 // ------------------------------------------------------------------ mode
@@ -327,6 +328,7 @@ class _DioShell extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 10),
+        _NoiseSwitch(d: d),
         Ticker(
           builder: (context, now) => Text(
             a.settings.clock24 ? clock(now, h24: true) : '${clock(now)} ${ampm(now)}',
@@ -393,6 +395,41 @@ class _DioShell extends ConsumerWidget {
           const SizedBox(width: 5),
           Text(label, style: d.t(12.5, w: FontWeight.w600, c: fg, h: 1.3)),
         ]),
+      );
+}
+
+/// Headphones' noise control: three little keycaps on a tray. The current mode's key is
+/// coral and latched down (sunk 2 px onto a thinner hard shadow), like a radio-button row
+/// on an old tape deck.
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch({required this.d});
+  final Dio d;
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+        gap: 4,
+        frame: (context, row) => Padding(padding: const EdgeInsets.only(right: 12), child: row),
+        item: (context, m, on) => SizedBox(
+          width: 34,
+          height: 33,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              width: 34,
+              height: 29,
+              transform: Matrix4.translationValues(0, on ? 2 : 0, 0),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? Dio.coral : d.hot,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [BoxShadow(color: on ? Dio.coralSh : d.hotsh, offset: Offset(0, on ? 1 : 3))],
+              ),
+              child: DpIcon(m.icon, size: 17, color: on ? Dio.white : d.ink, stroke: on ? 2.1 : 1.9),
+            ),
+          ),
+        ),
       );
 }
 

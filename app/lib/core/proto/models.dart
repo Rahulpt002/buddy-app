@@ -232,13 +232,21 @@ class MediaData implements TopicData {
         positionAt = _ts(j['position_at']),
         rate = _d(j['rate']) ?? 1.0,
         artId = j['art_id'] as String?,
-        canSeek = ((j['can'] as Json?)?['seek'] as bool?) ?? false;
+        canSeek = ((j['can'] as Json?)?['seek'] as bool?) ?? false,
+        outputName = (j['output'] as Json?)?['name'] as String?,
+        outputKind = (j['output'] as Json?)?['kind'] as String?;
   @override
   final TopicStatus status;
   @override
   final String? message;
   final bool playing;
   final String? source, title, artist, album, artId;
+
+  /// Where it's heard: the Mac's output device ("WH-1000XM6", kind bluetooth / builtin / usb /
+  /// display / airplay / other), or kind "remote" when the player is silent on the Mac
+  /// (Spotify Connect on a phone, AirPlay). Null from older agents.
+  final String? outputName, outputKind;
+  bool get playsElsewhere => outputKind == 'remote';
   final int? durationMs, positionMs;
   final DateTime? positionAt;
   final double rate;
@@ -540,6 +548,30 @@ class CalendarData implements TopicData {
   final List<CalEvent> events;
 }
 
+// ----------------------------------------------------------------- headphones
+
+/// Sony headphones on the Mac: noise control + battery (`headphones` topic).
+class HeadphonesData implements TopicData {
+  HeadphonesData(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        connected = (j['connected'] as bool?) ?? false,
+        name = j['name'] as String?,
+        mode = j['mode'] as String?,
+        battery = _i(j['battery']),
+        charging = (j['charging'] as bool?) ?? false;
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+  final bool connected, charging;
+  final String? name;
+
+  /// 'nc' | 'ambient' | 'off' (null until read).
+  final String? mode;
+  final int? battery;
+}
+
 // ----------------------------------------------------------------- registry
 
 /// Parses a topic payload. Non-ok payloads parse to [StatusOnly] so pages can show a
@@ -558,11 +590,12 @@ TopicData parseTopic(String topic, Json j) {
     'github' || 'gitlab' => GithubData(j), // same shape
     'shortcuts' => ShortcutsData(j),
     'calendar' => CalendarData(j),
+    'headphones' => HeadphonesData(j),
     _ => StatusOnly(j),
   };
 }
 
 const allTopics = [
   'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
-  'calendar',
+  'calendar', 'headphones',
 ];

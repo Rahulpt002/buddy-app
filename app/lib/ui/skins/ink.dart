@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/conn/controller.dart';
 import '../../core/conn/loop.dart';
@@ -10,6 +11,7 @@ import '../fmt.dart';
 import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'ink_pages.dart';
 
 /// Concept 4 — Ink: an e-paper display. Black ink on grey paper, no colour at all; dot,
@@ -160,12 +162,20 @@ class _InkShellState extends State<_InkShell> {
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const ClampingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [for (final p in a.pages) _item(p, p == a.current, () => a.onSelect(p))],
+                    // With the noise switch below, the entries drop their 1px gap so the
+                    // whole menu still fits above it.
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final gap = hpSwitchVisible(ref) ? 0.0 : 1.0;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [for (final p in a.pages) _item(p, p == a.current, () => a.onSelect(p), gap)],
+                        );
+                      },
                     ),
                   ),
                 ),
+                const _NoiseSwitch(),
                 _status(a),
               ],
             ),
@@ -176,12 +186,12 @@ class _InkShellState extends State<_InkShell> {
     );
   }
 
-  Widget _item(PageId p, bool on, VoidCallback onTap) => GestureDetector(
+  Widget _item(PageId p, bool on, VoidCallback onTap, double gap) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
       height: 27,
-      margin: const EdgeInsets.only(bottom: 1),
+      margin: EdgeInsets.only(bottom: gap),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(color: on ? InkSkin.ink : null, borderRadius: BorderRadius.circular(7)),
@@ -252,4 +262,37 @@ class _InkShellState extends State<_InkShell> {
       ),
     );
   }
+}
+
+/// Headphones' noise control above the clock: one 2px ink outline split into three icon
+/// keys; the current mode is solid ink with a paper icon. No animation (e-paper).
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch();
+
+  @override
+  // Fills the menu's 90px column exactly: 3 × 28 + 2 × 1 gap + 2 × 2 outline.
+  Widget build(BuildContext context) => HpSwitch(
+    gap: 1,
+    frame: (context, row) => Padding(
+      padding: const EdgeInsets.only(top: 3, bottom: 5),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          decoration: BoxDecoration(
+            color: InkSkin.paper,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: InkSkin.ink, width: 2),
+          ),
+          child: row,
+        ),
+      ),
+    ),
+    item: (context, m, on) => Container(
+      width: 28,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: on ? InkSkin.ink : null, borderRadius: BorderRadius.circular(5)),
+      child: DpIcon(m.icon, size: 17, color: on ? InkSkin.paper : InkSkin.ink, stroke: 2),
+    ),
+  );
 }

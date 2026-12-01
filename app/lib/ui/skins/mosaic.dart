@@ -6,6 +6,7 @@ import '../fmt.dart';
 import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'mosaic_pages.dart';
 
 /// Concept 5 — Mosaic: every page owns a colour. Solid tiles on true black, condensed
@@ -124,6 +125,7 @@ class _Rail extends StatelessWidget {
             ),
           ),
         ),
+        _NoiseTiles(a.current),
         Press(
           onTap: a.onStatusTap,
           child: Padding(
@@ -189,6 +191,42 @@ class _Dot extends StatelessWidget {
             alignment: Alignment.center,
             child: DpIcon(page.icon, size: 13, stroke: 2.3, color: MosaicSkin.onColor(page)),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Headphones noise control as a dark tile in the rail, above the clock, holding three
+/// icon cells; the active mode is a solid cell in the current page's colour.
+/// (HpSwitch lays its buttons out in a row, so the group is turned upright here and each
+/// tile turned back.)
+class _NoiseTiles extends StatelessWidget {
+  const _NoiseTiles(this.page);
+  final PageId page;
+
+  @override
+  Widget build(BuildContext context) {
+    final pc = MosaicSkin.pageColor(page);
+    return HpSwitch(
+      frame: (context, row) => Container(
+        margin: const EdgeInsets.only(top: 6, bottom: 4),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(color: MosaicSkin.t.surface, borderRadius: BorderRadius.circular(13)),
+        child: RotatedBox(quarterTurns: 1, child: row),
+      ),
+      item: (context, m, on) => RotatedBox(
+        quarterTurns: 3,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 34,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? pc : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: DpIcon(m.icon, size: 16, stroke: 2.1, color: on ? MosaicSkin.onColor(page) : MosaicSkin.t.muted),
         ),
       ),
     );

@@ -8,6 +8,7 @@ import '../fmt.dart';
 import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'blueprint_pages.dart';
 
 /// Concept 7 — Blueprint: every page is a drawing sheet. Graph-paper blue, white line
@@ -327,6 +328,15 @@ class _TitleBlock extends StatelessWidget {
               ),
             ),
           ),
+          _NoiseBalloons(
+            frame: (row) => Container(
+              decoration: const BoxDecoration(border: rule),
+              alignment: Alignment.center,
+              child: row,
+            ),
+            width: 46,
+            height: 30,
+          ),
           Press(
             onTap: a.onStatusTap,
             child: Padding(
@@ -393,6 +403,18 @@ class _TitleStrip extends StatelessWidget {
                 ),
               ),
             ),
+          _NoiseBalloons(
+            frame: (row) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: ln)),
+              ),
+              alignment: Alignment.center,
+              child: row,
+            ),
+            width: 36,
+            height: 43,
+          ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: const BoxDecoration(
@@ -421,4 +443,34 @@ class _TitleStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Headphones noise control as a title-block cell of three drafting balloons: the active
+/// mode is ringed like a callout balloon in full line weight, the others are faint marks.
+class _NoiseBalloons extends StatelessWidget {
+  const _NoiseBalloons({required this.frame, required this.width, required this.height});
+  final Widget Function(Widget row) frame;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+    frame: (context, row) => frame(row),
+    item: (context, m, on) => SizedBox(
+      width: width,
+      height: height,
+      child: Center(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 27,
+          height: 27,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: on ? BlueprintSkin.ln : const Color(0x00EAF3FF), width: 1.5),
+          ),
+          child: DpIcon(m.icon, size: 16, stroke: on ? 2 : 1.6, color: on ? BlueprintSkin.ln : BlueprintSkin.ln2),
+        ),
+      ),
+    ),
+  );
 }

@@ -11,6 +11,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'departures_pages.dart';
 
 /// Concept 10 — Departures: a split-flap board. Every value sits on flaps that flip when
@@ -146,6 +147,7 @@ class _Shell extends ConsumerWidget {
               DepBtn(label: 'Internet', pressed: tab == 1, onTap: () => ref.read(systemTabProvider.notifier).set(1)),
               const SizedBox(width: 12),
             ],
+            const _NoiseSwitch(),
             Press(
               onTap: a.onStatusTap,
               child: Padding(
@@ -465,6 +467,94 @@ class _DepBtnState extends State<DepBtn> {
       onTapCancel: () => setState(() => _down = false),
       onTap: widget.onTap,
       child: body,
+    );
+  }
+}
+
+// ------------------------------------------------------------------ noise control
+
+/// Headphones' noise control in the header: three icon flaps on the board; the current
+/// mode's flap is board yellow, and a flap flips over when its state changes.
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch();
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+        gap: 3,
+        frame: (context, row) => Padding(padding: const EdgeInsets.only(right: 12), child: row),
+        item: (context, m, on) => _IconFlap(icon: m.icon, on: on),
+      );
+}
+
+/// A flap-faced cell showing an icon; flips (the [DepCell] squash) when [on] changes,
+/// showing the old face on the way down and the new one on the way up.
+class _IconFlap extends StatefulWidget {
+  const _IconFlap({required this.icon, required this.on});
+  final String icon;
+  final bool on;
+
+  @override
+  State<_IconFlap> createState() => _IconFlapState();
+}
+
+class _IconFlapState extends State<_IconFlap> with SingleTickerProviderStateMixin {
+  AnimationController? _c;
+  static const _w = 34.0, _h = 36.0;
+
+  @override
+  void didUpdateWidget(_IconFlap old) {
+    super.didUpdateWidget(old);
+    if (old.on != widget.on) {
+      (_c ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 340))).forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  Widget _face(bool on) => CustomPaint(
+        foregroundPainter: const _MidLine(),
+        child: Container(
+          width: _w,
+          height: _h,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: on
+                  ? const [DeparturesSkin.yl, DeparturesSkin.yl, Color(0xFFE3B53A), Color(0xFFE3B53A)]
+                  : const [DeparturesSkin.flapT, DeparturesSkin.flapT, DeparturesSkin.flapB, DeparturesSkin.flapB],
+              stops: const [0, .5, .5, 1],
+            ),
+            boxShadow: const [BoxShadow(color: Color(0x99000000), offset: Offset(0, 1))],
+          ),
+          child: DpIcon(widget.icon, size: 19, stroke: 2, color: on ? DeparturesSkin.caseC : const Color(0xFFA8A398)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    if (c == null) return _face(widget.on);
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, _) {
+        if (!c.isAnimating) return _face(widget.on);
+        final p = c.value;
+        final first = p < .5;
+        final q = Curves.easeInOut.transform(first ? p / .5 : (p - .5) / .5);
+        final k = first ? 1 - q : q;
+        return Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(1, math.max(.02, k), 1),
+          child: _face(first ? !widget.on : widget.on),
+        );
+      },
     );
   }
 }

@@ -10,6 +10,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'expressive_pages.dart';
 
 /// Material 3 Expressive tonal palette (seed #006A62), light scheme.
@@ -333,6 +334,7 @@ class _AppBar extends ConsumerWidget {
                   ],
                 ),
               ),
+              const _NoiseSwitch(),
               XChip(icon: 'clock', label: a.settings.clock24 ? clock(now, h24: true) : '${clock(now)} ${ampm(now)}'),
               const SizedBox(width: 10),
               XChip(icon: 'monitor', label: s.text, onTap: a.onStatusTap, iconColor: s.ok ? XC.pri : XC.err),
@@ -342,6 +344,36 @@ class _AppBar extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Headphones' noise control: an M3 Expressive connected button group. Segments sit 2 px
+/// apart with full outer corners and tight inner ones; the selected segment fills with
+/// primary and morphs into a full pill.
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch();
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+    gap: 2,
+    frame: (context, row) => Padding(padding: const EdgeInsets.only(right: 10), child: row),
+    item: (context, m, on) {
+      const full = Radius.circular(17), inner = Radius.circular(6);
+      final i = hpModes.indexOf(m);
+      final left = on || i == 0 ? full : inner, right = on || i == hpModes.length - 1 ? full : inner;
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        width: on ? 48 : 40,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? XC.pri : XC.sch,
+          borderRadius: BorderRadius.horizontal(left: left, right: right),
+        ),
+        child: DpIcon(m.icon, size: 18, color: on ? XC.onpri : XC.onv, stroke: on ? 2.1 : 1.8),
+      );
+    },
+  );
 }
 
 /// Assist / filter chip (`.chip`, `.chip.f`).

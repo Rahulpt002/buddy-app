@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..hub import ActionError, Progress, now_ms
-from ..protocol import MediaArt, MediaCan, MediaData
+from ..protocol import MediaArt, MediaCan, MediaData, MediaOutput
+from .audio_out import MacAudio, RemoteTracker, is_sounding
 from .base import BaseProvider, osascript
 
 log = logging.getLogger(__name__)
@@ -217,9 +218,12 @@ def to_jpeg_b64(raw: bytes, size: int = 512) -> str | None:
 class MediaCollector(BaseProvider):
     topics = ("media", "media.art")
 
-    def __init__(self, backend: MediaBackend | None = None) -> None:
+    def __init__(self, backend: MediaBackend | None = None, audio: MacAudio | None = None) -> None:
         super().__init__()
         self.backend = backend or (MacMedia() if platform.system() == "Darwin" else MediaBackend())
+        self.audio = audio if audio is not None else (MacAudio() if backend is None else None)
+        self.remote = RemoteTracker()
+        self.output: MediaOutput | None = None
         self.track: Track | None = None
         self.art_id: str | None = None
         self._art_ok = False  # the current track's cover has been sent
@@ -258,10 +262,12 @@ class MediaCollector(BaseProvider):
     async def _update(self, t: Track | None) -> None:
         prev = self.track
         self.track = t
-        changed = (prev is None) != (t is None) or (t and prev and (
+        loop = asyncio.get_running_loop()
+        out = self._where(t, loop.time())
+        changed = (prev is None) != (t is None) or out != self.output or (t and prev and (
             t.track_id != prev.track_id or t.playing != prev.playing
             or abs(t.position_ms - self._expected(prev)) > 2500))
-        loop = asyncio.get_running_loop()
+        self.output = out
         if changed or loop.time() - self._last_pub >= 5:
             self._last_pub = loop.time()
             self.publish("media", self._data(t))
@@ -294,6 +300,19 @@ class MediaCollector(BaseProvider):
             log.debug("artwork fetch failed", exc_info=True)
             return None
 
+    def _where(self, t: Track | None, now: float) -> MediaOutput | None:
+        """The Mac's output device, or "Another device" when the player is silent here."""
+        if t is None or self.audio is None or not self.audio.ok:
+            return None
+        bundles = self.audio.sounding_bundles()
+        sounding = None if bundles is None else is_sounding(t.app, bundles)
+        if self.remote.update(t.app, t.playing, sounding, now):
+            return MediaOutput(name="Another device", kind="remote")
+        if self.output and self.output.kind == "remote" and not t.playing:
+            return self.output  # paused while on another device: it's still over there
+        dev = self.audio.output()
+        return MediaOutput(name=dev.name, kind=dev.kind) if dev else None
+
     def _expected(self, t: Track) -> int:
         # Position we'd expect now if it kept playing since the last publish.
         return t.position_ms + (1000 if t.playing else 0)
@@ -304,7 +323,7 @@ class MediaCollector(BaseProvider):
         return MediaData(
             playing=t.playing, source=t.app, title=t.title, artist=t.artist, album=t.album,
             duration_ms=t.duration_ms, position_ms=t.position_ms, position_at=now_ms(),
-            art_id=self.art_id if self.art_id else None, can=MediaCan(),
+            art_id=self.art_id if self.art_id else None, can=MediaCan(), output=self.output,
         )
 
     def _cmd(self, cmd: str):

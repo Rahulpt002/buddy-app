@@ -9,7 +9,7 @@ from collections import deque
 
 from .hub import ActionError, Hub, Progress, now_ms
 from .protocol import (
-    BestDay, CalendarData, CalEvent, ClaudeData, ClaudeDay, ClaudeToday, ContribDay,
+    BestDay, MediaOutput, CalendarData, CalEvent, ClaudeData, ClaudeDay, ClaudeToday, ContribDay,
     Cpu, Disk, GithubData, GithubYear, Gpu, Latency, LatencyHistory, LimitWindow,
     Limits, MediaArt, MediaData, ModelUsage, NetRate, NetworkData,
     HotspotData, HotspotEvent, Ram, RepoCount, ShortcutsData, SlackData, SlackMsg, SpeedProgress,
@@ -32,7 +32,7 @@ def _clamp(v: float, lo: float, hi: float) -> float:
 
 class MockProvider:
     topics = ("system", "network", "claude", "media", "media.art", "hotspot", "slack",
-              "github", "gitlab", "shortcuts", "calendar")
+              "github", "gitlab", "shortcuts", "calendar", "headphones")
 
     def __init__(self) -> None:
         self.r = random.Random(42)
@@ -80,13 +80,15 @@ class MockProvider:
             "speedtest.run": self._speedtest,
             "slack.read": self._slack_read,
             "slack.open": self._slack_read,
+            "headphones.mode": self._hp_mode,
         }
+        self.hp_mode = "nc"
 
     # -------------------------------------------------------------- lifecycle
 
     async def start(self, hub: Hub) -> None:
         self.hub = hub
-        for fn in (self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
+        for fn in (self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
                    self._pub_art, self._pub_hotspot, self._pub_slack, self._pub_github, self._pub_gitlab,
                    self._pub_shortcuts, self._pub_calendar):
             fn()
@@ -141,6 +143,17 @@ class MockProvider:
             self._set_track((self.track + 1) % len(TRACKS))
 
     # -------------------------------------------------------------- publishers
+
+    def _pub_headphones(self) -> None:
+        self._pub("headphones", {"status": "ok", "connected": True, "name": "WH-1000XM6", "mode": self.hp_mode,
+                                 "battery": 80, "charging": False, "firmware": "3.1.5"})
+
+    async def _hp_mode(self, params: dict, progress: Progress) -> dict:
+        if params.get("mode") not in ("nc", "ambient", "off"):
+            raise ActionError("bad_request", "mode must be nc, ambient or off")
+        self.hp_mode = params["mode"]
+        self._pub_headphones()
+        return {"mode": self.hp_mode}
 
     def _pub(self, topic: str, data) -> None:
         assert self.hub
@@ -201,7 +214,7 @@ class MockProvider:
         self._pub("media", MediaData(
             playing=self.playing, source="Spotify", title=title, artist=artist, album=album,
             duration_ms=length * 1000, position_ms=self._pos(), position_at=now_ms(),
-            art_id=f"mock-{self.track}",
+            art_id=f"mock-{self.track}", output=MediaOutput(name="WH-1000XM6", kind="bluetooth"),
         ))
 
     def _pub_art(self) -> None:

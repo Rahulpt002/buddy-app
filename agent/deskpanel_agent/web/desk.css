@@ -195,3 +195,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #12101f; }
 .liquid .side .items button span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .liquid .side .foot { cursor: default; }
 .liquid .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #FF5A5F; color: #fff; font-size: 11.5px; font-weight: 700; }
+.liquid #hp { display: contents; }
+.liquid .hpsw { height: 34px; padding: 2px; margin-right: 8px; }
+.liquid .hpsw button { height: 30px; width: 38px; padding: 0; display: grid; place-items: center; font-size: 18px; color: #fff; }
+.liquid .hpsw button[aria-pressed="true"] { color: #111; }

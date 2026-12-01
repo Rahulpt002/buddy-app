@@ -13,6 +13,7 @@ import '../../core/settings.dart';
 import '../fmt.dart';
 import '../icons.dart';
 import '../skin.dart';
+import '../skins/liquid_kit.dart';
 import '../widgets/common.dart';
 import 'mouse_arrange_screen.dart';
 import 'pair_screen.dart';
@@ -67,6 +68,18 @@ class SettingsScreen extends ConsumerWidget {
                     value: s.navStyle,
                     items: const {NavStyle.rail: 'Side rail', NavStyle.bottom: 'Bottom bar'},
                     onChanged: (v) => set((x) => x.copyWith(navStyle: v)),
+                  ),
+                ),
+              ],
+              if (s.skin == SkinId.liquid) ...[
+                const SizedBox(height: 14),
+                _Row(
+                  title: 'Glass',
+                  subtitle: 'Tinted is darker and easier to read over bright wallpaper',
+                  trailing: _Segmented<LqGlassMode>(
+                    value: ref.watch(lqGlassModeProvider),
+                    items: const {LqGlassMode.clear: 'Clear', LqGlassMode.tinted: 'Tinted'},
+                    onChanged: (v) => ref.read(lqGlassModeProvider.notifier).set(v),
                   ),
                 ),
               ],

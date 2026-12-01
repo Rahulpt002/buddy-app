@@ -9,6 +9,7 @@ import '../icons.dart';
 import '../skin.dart';
 import 'panel_pages.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 
 /// Concept 3 — Panel: the phone as bench hardware. Aluminium face, recessed LCD
 /// windows, physical keys with LED indicators.
@@ -127,6 +128,7 @@ class PanelSkin extends Skin {
                   ]),
                 ),
                 const SizedBox(width: 10),
+                const _NoiseKeys(),
                 _stat(a),
               ]),
             ),
@@ -253,6 +255,70 @@ class _KeyState extends State<_Key> {
       ),
     );
   }
+}
+
+/// Headphones' noise control: three small icon keys set in a recessed bezel between the
+/// page keys and the clock window. The current mode's key is held down with its LED lit.
+class _NoiseKeys extends StatelessWidget {
+  const _NoiseKeys();
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+        gap: 3,
+        frame: (context, row) => Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0x1A000000),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0x1F000000)),
+              boxShadow: const [BoxShadow(color: Color(0xBFFFFFFF), offset: Offset(0, 1))],
+            ),
+            child: row,
+          ),
+        ),
+        item: (context, m, on) => AnimatedContainer(
+          duration: const Duration(milliseconds: 80),
+          width: 32,
+          height: 34,
+          transform: Matrix4.translationValues(0, on ? 1.5 : 0, 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: on
+                  ? const [Color(0xFFD6D9DC), Color(0xFFE3E5E8)]
+                  : const [Color(0xFFF1F2F4), Color(0xFFDCDFE2)],
+            ),
+            border: on ? const Border(top: BorderSide(color: Color(0x33000000), width: 1.5)) : null,
+            boxShadow: on
+                ? const []
+                : const [
+                    BoxShadow(color: Color(0xFF9DA2A8), offset: Offset(0, 1.5)),
+                    BoxShadow(color: Color(0x24000000), offset: Offset(0, 2), blurRadius: 3),
+                  ],
+          ),
+          child: Stack(children: [
+            Positioned(
+              top: 4,
+              right: 4,
+              child: on
+                  ? PanelSkin.led(PanelSkin.sig, size: 4)
+                  : Container(
+                      width: 4,
+                      height: 4,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFB3B7BC)),
+                    ),
+            ),
+            Center(
+              child: DpIcon(m.icon, size: 17, stroke: 1.7, color: on ? PanelSkin.ink : PanelSkin.lab),
+            ),
+          ]),
+        ),
+      );
 }
 
 /// Subtle brushed-aluminium striping.

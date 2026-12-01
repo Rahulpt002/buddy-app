@@ -7,11 +7,13 @@ import '../../core/conn/controller.dart';
 import '../../core/pages.dart';
 import '../../core/settings.dart';
 import '../fmt.dart';
+import '../icons.dart';
 import '../pages/kit.dart';
 import '../widgets/art.dart';
 import '../skin.dart';
 import 'glow_pages.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 
 /// Concept 2 — Glow: one giant serif number per page, a soft hue that carries meaning,
 /// no boxes. Text navigation along the bottom.
@@ -94,10 +96,10 @@ class GlowSkin extends Skin {
   @override
   Widget shell(ShellArgs a) => _GlowShell(skin: this, a: a);
 
-  Widget _navItem(PageId p, bool active, VoidCallback onTap, double h) => Press(
+  Widget _navItem(PageId p, bool active, VoidCallback onTap, double h, {double padX = 9}) => Press(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          padding: EdgeInsets.symmetric(horizontal: padX, vertical: 4),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             AnimatedOpacity(
               opacity: active ? 1 : 0,
@@ -148,6 +150,7 @@ class _GlowShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final offline = !a.conn.live;
+    final hp = hpSwitchVisible(ref);
     var g = GlowSkin.glowFor(a.current, offline);
     var beat = false;
     if (!offline) {
@@ -190,15 +193,47 @@ class _GlowShell extends ConsumerWidget {
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
-                  for (final p in a.pages) skin._navItem(p, p == a.current, () => a.onSelect(p), g.h),
+                  // With the noise switch beside it the words sit a little closer, so the
+                  // whole row still fits next to the clock and status.
+                  for (final p in a.pages)
+                    skin._navItem(p, p == a.current, () => a.onSelect(p), g.h, padX: hp ? 6 : 9),
                 ]),
               ),
             ),
+            const _NoiseSwitch(),
             const SizedBox(width: 16),
             skin._status(a),
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// Headphones' noise control in the bottom strip, left of the status: no boxes, just the
+/// three icons, the current one bright with the page's lit dot above it (like the nav).
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch();
+
+  static const _t = GlowSkin.t;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = GlowHue.of(context);
+    return HpSwitch(
+      frame: (context, row) => Padding(padding: const EdgeInsets.only(left: 10), child: row),
+      item: (context, m, on) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedOpacity(
+            opacity: on ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: _LitDot(color: hue, size: 4, halo: 9, strength: .55),
+          ),
+          const SizedBox(height: 5),
+          DpIcon(m.icon, size: 18, color: on ? _t.text : _t.faint),
+        ]),
+      ),
     );
   }
 }

@@ -14,9 +14,11 @@ import '../../core/conn/controller.dart';
 import '../../core/pages.dart';
 import '../../core/settings.dart';
 import '../fmt.dart';
+import '../icons.dart';
 import '../pages/kit.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'terminal.dart';
 
 const _bg = TerminalSkin.bg;
@@ -156,25 +158,75 @@ class _CursorState extends State<_Cursor> with SingleTickerProviderStateMixin {
   );
 }
 
-/// `~ $ cmd█` prompt line with optional right-hand controls, then the page body.
+/// `~ $ cmd█` prompt line with optional right-hand controls and the noise-control cells at
+/// the far right, then the page body. The prompt row and the 8 px gap under it form one
+/// 30.75 px strip so the noise cells' tap targets can reach into the gap.
 Widget _page(String cmd, Widget body, {Widget? right}) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
   children: [
     SizedBox(
-      height: 22.75,
+      height: 22.75 + 8,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(child: _ln([_s('~', _gr, true), _s(' '), _s(r'$', _bl), _s(' $cmd', _dim)])),
-          const _Cursor(),
-          const Spacer(),
-          ?right,
+          Expanded(
+            child: SizedBox(
+              height: 22.75,
+              child: Row(
+                children: [
+                  Flexible(child: _ln([_s('~', _gr, true), _s(' '), _s(r'$', _bl), _s(' $cmd', _dim)])),
+                  const _Cursor(),
+                  const Spacer(),
+                  ?right,
+                ],
+              ),
+            ),
+          ),
+          const _NoiseCells(),
         ],
       ),
     ),
-    const SizedBox(height: 8),
     Expanded(child: body),
   ],
 );
+
+/// Headphones noise control as bracketed TUI cells `[◖◗]`: the icons in terminal ink, the
+/// active cell inverted (orange block, background-coloured glyphs) like a selected tmux window.
+class _NoiseCells extends StatelessWidget {
+  const _NoiseCells();
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+    gap: 3,
+    frame: (context, row) => Padding(padding: const EdgeInsets.only(left: 12), child: row),
+    item: (context, m, on) {
+      final ink = on ? _bg : _dim;
+      return SizedBox(
+        height: 22.75 + 8,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            height: 22.75,
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(color: on ? _or : null, borderRadius: BorderRadius.circular(3)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _t('[', c: ink),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: DpIcon(m.icon, size: 15, stroke: 2, color: on ? _bg : _fg),
+                ),
+                _t(']', c: ink),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// btop pane: rounded box, numbered title cut into the top border, optional right title.
 Widget _pane(

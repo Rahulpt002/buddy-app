@@ -17,6 +17,7 @@ TOPICS = (
     "gitlab",
     "shortcuts",
     "calendar",
+    "headphones",
 )
 
 ACTIONS = (
@@ -31,6 +32,7 @@ ACTIONS = (
     "mouse.setup",
     "volume.set",
     "mouse.displays",
+    "headphones.mode",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -218,6 +220,11 @@ class MediaCan(M):
     seek: bool = True
 
 
+class MediaOutput(M):
+    name: str  # "WH-1000XM6", "MacBook Air Speakers", "Another device"
+    kind: str  # bluetooth | builtin | usb | display | airplay | other | remote
+
+
 class MediaData(TopicData):
     playing: bool = False
     source: str | None = None
@@ -230,6 +237,7 @@ class MediaData(TopicData):
     rate: float = 1.0
     art_id: str | None = None
     can: MediaCan = Field(default_factory=MediaCan)
+    output: MediaOutput | None = None  # where it's heard; kind "remote" = not on this Mac
 
 
 class MediaArt(TopicData):

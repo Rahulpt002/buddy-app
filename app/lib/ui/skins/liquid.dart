@@ -177,7 +177,6 @@ class _TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tinted = ref.watch(lqGlassModeProvider) == LqGlassMode.tinted;
     final ok = connSummary(a.conn).ok;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 10, 14, 6),
@@ -194,14 +193,7 @@ class _TopBar extends ConsumerWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          LqPill(
-            onTap: () {
-              ref.read(lqGlassModeProvider.notifier).toggle();
-              toast(context, tinted ? 'Clear glass' : 'Tinted glass, easier to read');
-            },
-            children: [DpIcon('drop', size: 16, color: lqTx), Text(tinted ? 'Tinted' : 'Clear')],
-          ),
-          const SizedBox(width: 8),
+          const LqNoiseSwitch(),
           LqPill(onTap: a.onStatusTap, children: [lqDot(ok: ok), Text(clock(now, h24: a.settings.clock24))]),
         ]),
       ),

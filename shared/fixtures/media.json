@@ -8,7 +8,7 @@
   "album": "Neon Skyline",
   "duration_ms": 241000,
   "position_ms": 75001,
-  "position_at": 1795676354787,
+  "position_at": 1796108181517,
   "rate": 1.0,
   "art_id": "mock-0",
   "can": {
@@ -16,5 +16,9 @@
     "next": true,
     "prev": true,
     "seek": true
+  },
+  "output": {
+    "name": "WH-1000XM6",
+    "kind": "bluetooth"
   }
 }

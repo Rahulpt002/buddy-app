@@ -114,7 +114,13 @@ const P = {
   vol_down: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 12h5"/>',
   vol_up: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 12h5M18 9.5v5"/>',
   screenshot: '<path d="M4 8.5V5.5a1 1 0 0 1 1-1h3M16 4.5h3a1 1 0 0 1 1 1v3M20 15.5v3a1 1 0 0 1-1 1h-3M8 19.5H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.5"/>',
-  bolt2: '<path d="M13 2.5 5.5 13.5H12l-1 8 7.5-11H12z"/>'
+  bolt2: '<path d="M13 2.5 5.5 13.5H12l-1 8 7.5-11H12z"/>',
+  headphones: '<path d="M4 15.5V13a8 8 0 0 1 16 0v2.5"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.6"/>',
+  airplay: '<path d="M6 17H4.5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H18"/><path d="M12 14.5 7.5 20h9z"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
+  ancOn: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/><rect x="15.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/>',
+  ambient: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M2.2 12.8a5 5 0 0 0 0 7.4M21.8 12.8a5 5 0 0 1 0 7.4"/>',
+  ancOff: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M3 3.5l18 17"/>'
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.shortcuts}</svg>`;
 
@@ -180,6 +186,10 @@ const artFor = (m, opts) => {
   const h = hash(m ? m.album || m.title : 'none');
   return art(h % 360, (h >>> 9) % 7 + 1, opts);
 };
+/* Where the music is heard: the Mac's output device, or kind "remote" (Spotify Connect, AirPlay). */
+const outIcon = k => ({ bluetooth: 'headphones', airplay: 'airplay', remote: 'phone', usb: 'speaker' }[k] || 'monitor');
+const outPill = (m, st = 'height:30px;font-size:13px;flex:none;max-width:240px') => m && m.output
+  ? `<span class="glass pill" style="${st}" title="${m.output.kind === 'remote' ? 'Playing on another device (the Mac is only the remote)' : 'Playing on this Mac'}">${icon(outIcon(m.output.kind))}<span class="ell">${esc(m.output.name)}</span></span>` : '';
 const cpuTemp = s => s && s.cpu && s.cpu.temp_c != null ? Math.round(s.cpu.temp_c) + '°C' : '';
 const calEvents = () => { const c = ok('calendar'); return c ? (c.events || []).slice().sort((a, b) => a.start - b.start) : []; };
 const dayBounds = () => { const a = new Date(); a.setHours(0, 0, 0, 0); return [a.getTime(), a.getTime() + 864e5]; };
@@ -360,6 +370,13 @@ function shell() {
   const drop = nav.querySelector('.vdrop');
   if (drop && drop.dataset.i !== String(idx)) { const from = lastIdx == null ? idx : lastIdx; drop.dataset.i = idx; drop.style.transition = 'none'; drop.style.transform = `translateY(${from * 40}px)`; void drop.offsetWidth; drop.style.transition = ''; drop.style.transform = `translateY(${idx * 40}px)`; }
   lastIdx = idx;
+  const hpEl = screen.querySelector('#hp'), h = ok('headphones'), hpMode = HP.pending || h?.mode;
+  const hpKey = h && h.connected ? 'on|' + hpMode : 'off';
+  if (hpEl && hpEl.dataset.k !== hpKey) {
+    hpEl.dataset.k = hpKey;
+    hpEl.innerHTML = h && h.connected ? `<span class="glass seg hpsw" role="group" aria-label="Headphones noise control">${HPMODES.map(([id, ic, label]) =>
+      `<button data-act="hp" data-v="${id}" aria-pressed="${id === hpMode}" aria-label="${label}" title="${label}">${icon(ic)}</button>`).join('')}</span>` : '';
+  }
   const gm = screen.querySelector('#gm');
   if (gm && gm.dataset.m !== S.glass) { gm.dataset.m = S.glass; gm.innerHTML = `${icon('drop')}<span>${S.glass === 'clear' ? 'Clear' : 'Tinted'}</span>`; gm.setAttribute('aria-label', `Glass: ${S.glass}. Click to switch`); }
   const ban = screen.querySelector('.offline-banner');
@@ -443,6 +460,10 @@ function gate() {
   screen.appendChild(g);
 }
 
+/* ---------- Sony headphones on the Mac: noise cancelling / ambient / off (top bar) ---------- */
+const HPMODES = [['nc', 'ancOn', 'Noise cancelling'], ['ambient', 'ambient', 'Ambient sound'], ['off', 'ancOff', 'Noise control off']];
+const HP = { pending: null };
+
 /* ---------- Shared actions ---------- */
 const lensOn = !!(navigator.userAgentData?.brands || []).find(b => /Chromium/.test(b.brand));
 Object.assign(A, {
@@ -470,6 +491,12 @@ Object.assign(A, {
       toast(r?.message || (ok('shortcuts')?.tiles || []).find(t => t.id === v)?.label || 'Done');
     }).catch(() => {});
   },
+  hp: v => {
+    const h = ok('headphones'); if (!h || v === (HP.pending || h.mode)) return;
+    HP.pending = v; shell();
+    req('headphones.mode', { mode: v }).then(() => toast(HPMODES.find(m => m[0] === v)[2]))
+      .catch(() => {}).finally(() => { HP.pending = null; shell(); });
+  },
   reconnect: () => { if (S.conn === 'off') { backoff = 1000; connect(); } }
 });
 
@@ -488,7 +515,7 @@ function boot() {
   if (lensOn) screen.classList.add('lens-on');
   screen.innerHTML = `${lensDefs}<div class="wall"><i></i><i></i><i></i></div>
   <div class="app"><nav id="nav" class="glass side" aria-label="Pages"></nav><div class="mainc"><div class="top"><div id="ttl" class="row" style="align-items:baseline;gap:0"></div><span class="sp"></span>
-    <button class="glass pill lensed" id="gm" data-act="glass"></button><span class="glass pill"><span data-b="clock"></span>&nbsp;<span data-b="ampm"></span></span></div><main id="view" class="view"></main></div></div>
+    <span id="hp"></span><button class="glass pill lensed" id="gm" data-act="glass"></button><span class="glass pill"><span data-b="clock"></span>&nbsp;<span data-b="ampm"></span></span></div><main id="view" class="view"></main></div></div>
   <div class="offline-banner" role="status"><strong>Laptop not connected.</strong> <span></span></div>`;
   view = screen.querySelector('#view'); nav = screen.querySelector('#nav');
   nav.innerHTML = `<div class="brand"><i></i>DeskPanel</div><div class="items"><span class="glass vdrop lensed" data-i=""></span>${PAGES.map(([id, l, ic]) => `<button data-act="go" data-v="${id}">${icon(ic)}<span>${l}</span><span data-sb="${id}"></span></button>`).join('')}</div>
@@ -512,7 +539,7 @@ function boot() {
   document.fonts?.ready.then(() => refresh());
 }
 
-window.DP = { HASH, T, S, B, PB, A, SB, charts, pages, page, go, render, refresh, changed, toast, req, ok, note, media, posMs, artFor, art, icon,
+window.DP = { outIcon, outPill, HASH, T, S, B, PB, A, SB, charts, pages, page, go, render, refresh, changed, toast, req, ok, note, media, posMs, artFor, art, icon,
   card, ring, bar, slider, gbtn, seg, pill, linePath, arc, size, clamp, esc, pad, dur, ms, ago, clock, ampm, timeStr, hourStr, sameDay, bytes, rate, mbps, compact, hash,
   DAY, DAY3, MONTH, MON3, H12, now, store, cpuTemp, calEvents, todayEvents, nextEvent, WX, wxFetch, wxSearch, wxSet, wxDir, TM, TMODES, tMode, tLeft, tSave, boot };
 })();

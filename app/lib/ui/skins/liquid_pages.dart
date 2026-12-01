@@ -243,6 +243,7 @@ class _Music extends ConsumerWidget {
     final b64 = art != null && art.artId == m.artId ? art.b64 : null;
     final skew = ref.read(agentProvider.notifier).clockSkewMs;
     final vol = topicData<ShortcutsData>(ref, 'shortcuts')?.volumePct;
+    final hp = topicData<HeadphonesData>(ref, 'headphones');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(children: [
@@ -272,10 +273,15 @@ class _Music extends ConsumerWidget {
                 ]),
               ),
               const SizedBox(width: 10),
-              LqPill(height: 32, fontSize: 12.5, children: const [
-                DpIcon('monitor', size: 15, color: lqTx),
-                Text('Laptop speakers'),
-              ]),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: LqPill(height: 32, fontSize: 12.5, children: [
+                  DpIcon(outputIcon(m.outputKind), size: 15, color: lqTx),
+                  Flexible(child: Text(outputLabel(m), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (hp != null && hp.connected && hp.battery != null && hp.name == m.outputName)
+                    Text('  ${hp.battery}%${hp.charging ? ' ⚡' : ''}', style: lqT(12.5, c: lqMu)),
+                ]),
+              ),
             ]),
             const SizedBox(height: 18),
             Ticker(

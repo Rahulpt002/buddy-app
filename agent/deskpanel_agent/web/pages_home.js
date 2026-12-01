@@ -60,7 +60,7 @@ page('home', {
   sub: () => '<span data-b="date"></span>',
   sig: () => {
     const m = media(), n = nextEvent(), s = sys(), h = ok('hotspot'), sl = ok('slack'), sc = ok('shortcuts');
-    return [S.conn === 'live', !!s, s?.gpu?.available, m?.art_id, m?.title, m?.playing, T['media.art']?.art_id, !!T['media.art']?.b64, n?.id, todayEvents().map(e => e.id).join(), T.calendar?.status,
+    return [S.conn === 'live', !!s, s?.gpu?.available, m?.art_id, m?.title, m?.playing, m?.output?.name, T['media.art']?.art_id, !!T['media.art']?.b64, n?.id, todayEvents().map(e => e.id).join(), T.calendar?.status,
       T.claude?.status, !!ok('claude')?.limits?.five_hour, ok('claude')?.limits?.five_hour?.used_pct, ok('claude')?.limits?.seven_day?.used_pct, ok('claude')?.today?.tokens,
       WX.data?.updated, WX.place?.name, h?.updated, T.hotspot?.status, T.github?.status, ok('github')?.fetched_at, sl?.unread, T.shortcuts?.status,
       (sc?.tiles || []).map(t => t.id + (t.state?.active ? 1 : 0)).join(), Math.floor(Date.now() / 60000)].join('|');
@@ -84,7 +84,7 @@ page('home', {
       : `<div class="lab">Claude</div>${note('claude', 'Plan limits and token use from Claude Code.')}`, { go: 'claude' });
 
     const muCard = card(m ? `<div class="row" style="gap:22px;flex:1;min-height:0"><div style="height:100%;max-height:200px;aspect-ratio:1;border-radius:20px;overflow:hidden;flex:none;box-shadow:0 14px 30px rgba(0,0,0,.3)">${artFor(m)}</div>
-        <div style="flex:1;min-width:0"><div class="lab">Now playing${m.source ? ', ' + esc(m.source) : ''}</div><div class="ell" style="font-size:24px;font-weight:750;margin-top:2px" data-b="trTitle"></div><div class="mu ell" data-b="trArtist"></div>${slider('music', 'seek', 'margin-top:14px')}<div class="row mu" style="font-size:12px"><span data-b="trPos"></span><span class="sp"></span><span data-b="trLeft"></span></div>
+        <div style="flex:1;min-width:0"><div class="lab ell">Now playing${m.source ? ', ' + esc(m.source) : ''}${m.output ? `, ${m.output.kind === 'remote' ? 'on another device' : 'on ' + esc(m.output.name)}` : ''}</div><div class="ell" style="font-size:24px;font-weight:750;margin-top:2px" data-b="trTitle"></div><div class="mu ell" data-b="trArtist"></div>${slider('music', 'seek', 'margin-top:14px')}<div class="row mu" style="font-size:12px"><span data-b="trPos"></span><span class="sp"></span><span data-b="trLeft"></span></div>
         <div class="row" style="gap:10px;margin-top:8px">${gbtn(icon('prev'), 'prev', '', 'circ', 'aria-label="Previous track"')}${gbtn(icon(m.playing ? 'pause' : 'play'), 'play', '', 'circ', `aria-label="${m.playing ? 'Pause' : 'Play'}" style="width:62px;height:62px"`)}${gbtn(icon('next'), 'next', '', 'circ', 'aria-label="Next track"')}</div></div></div>`
       : `<div class="lab">Music</div>${ok('media') ? '<div class="note"><b>Nothing playing</b><span>Play something in Spotify or Apple Music on the Mac.</span></div>' : note('media', 'What’s playing on the laptop.')}`, { st: 'grid-column:1/3', go: 'music' });
 

@@ -8,6 +8,7 @@ from .collectors.claude import ClaudeCollector
 from .collectors.github import GithubCollector
 from .collectors.hotspot import HotspotCollector
 from .collectors.gitlab import GitlabCollector
+from .collectors.headphones import HeadphonesCollector
 from .collectors.media import MediaCollector
 from .collectors.network import NetworkCollector
 from .collectors.shortcuts import ShortcutsCollector
@@ -24,6 +25,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
         ClaudeCollector(cfg=cfg.claude),
         NetworkCollector(store, cfg.network.ping_host, cfg.network.ping_port),
         MediaCollector(),
+        HeadphonesCollector(),
         ShortcutsCollector(store, cfg.shortcuts.custom),
         GithubCollector(store, cfg.github),
         GitlabCollector(store, cfg.gitlab),

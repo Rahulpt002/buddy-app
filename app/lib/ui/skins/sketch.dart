@@ -174,6 +174,7 @@ class SketchSkin extends Skin {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: SketchNoiseSwitch())),
         Ticker(
           builder: (context, now) => Text(
             clock(now, h24: a.settings.clock24),

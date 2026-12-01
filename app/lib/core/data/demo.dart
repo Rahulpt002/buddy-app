@@ -20,7 +20,7 @@ class DemoSource {
 
   static const _topics = [
     'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github',
-    'shortcuts', 'calendar',
+    'shortcuts', 'calendar', 'headphones',
   ];
 
   int? _generatedAt;
@@ -100,6 +100,8 @@ class DemoSource {
           ..['position_ms'] = pos
           ..['position_at'] = now;
         store.ingest('media', m);
+      case 'headphones.mode':
+        store.ingest('headphones', _data['headphones']!..['mode'] = params['mode']);
       case 'media.seek':
         _data['media']!
           ..['position_ms'] = params['position_ms']

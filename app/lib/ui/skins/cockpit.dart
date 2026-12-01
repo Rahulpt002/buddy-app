@@ -1,12 +1,15 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/conn/controller.dart';
 import '../../core/conn/loop.dart';
 import '../../core/pages.dart';
 import '../../core/settings.dart';
 import '../fmt.dart';
+import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 import 'cockpit_pages.dart';
 
 /// Concept 6 — Cockpit: a glass-cockpit multi-function display. Bezel soft-keys along the
@@ -136,20 +139,23 @@ class CockpitSkin extends Skin {
         _ => p.label.toUpperCase(),
       };
 
-  Widget _keys(ShellArgs s, List<PageId> pages, bool top, {bool stat = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (i, p) in pages.indexed) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-                flex: 10,
-                child: _SoftKey(label: _keyLabel(p), top: top, on: p == s.current, onTap: () => s.onSelect(p))),
-          ],
-          if (stat) ...[
-            if (pages.isNotEmpty) const SizedBox(width: 4),
-            Expanded(flex: 16, child: _Stat(s)),
-          ],
-        ]),
+  Widget _keys(ShellArgs s, List<PageId> pages, bool top, {bool stat = false}) => Consumer(
+        builder: (context, ref, _) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, p) in pages.indexed) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                  flex: 10,
+                  child: _SoftKey(label: _keyLabel(p), top: top, on: p == s.current, onTap: () => s.onSelect(p))),
+            ],
+            if (stat) ...[
+              if (pages.isNotEmpty) const SizedBox(width: 4),
+              // The noise-control keys ride in the status block; widen it while they show.
+              Expanded(flex: stat && hpSwitchVisible(ref) ? 27 : 16, child: _Stat(s)),
+            ],
+          ]),
+        ),
       );
 }
 
@@ -239,6 +245,7 @@ class _Stat extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(right: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          const _NoiseKeys(),
           Ticker(
             builder: (context, now) => Text(clock(now, h24: s.settings.clock24),
                 style: const TextStyle(
@@ -261,4 +268,39 @@ class _Stat extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Headphones noise control as three bezel annunciator keys left of the clock: dark
+/// framed lamps, the active mode lit cyan (avionics "selected").
+class _NoiseKeys extends StatelessWidget {
+  const _NoiseKeys();
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+        frame: (context, row) => Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            // Short bezel divider, like the soft-key ticks.
+            Container(width: 2, height: 16, color: CockpitSkin.fr, margin: const EdgeInsets.only(right: 6)),
+            row,
+          ]),
+        ),
+        item: (context, m, on) => SizedBox(
+          width: 38,
+          height: 30,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? const Color(0x2637D6FF) : const Color(0xFF070D14),
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: on ? CockpitSkin.c : CockpitSkin.fr, width: 1.5),
+              ),
+              child: DpIcon(m.icon, size: 16, stroke: 2, color: on ? CockpitSkin.c : CockpitSkin.gy),
+            ),
+          ),
+        ),
+      );
 }

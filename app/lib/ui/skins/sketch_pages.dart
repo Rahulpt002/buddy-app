@@ -17,6 +17,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 
 const _ink = Color(0xFF1E1E1E);
 const _mut = Color(0xFF6B6B6B);
@@ -292,6 +293,59 @@ class SketchBox extends StatelessWidget {
 }
 
 const _tl = -1.2, _tr = 1.0;
+
+/// Headphones' noise control for the top bar: three doodled icons in a wobbly box; the
+/// current one is circled in violet marker over a lavender scribble.
+class SketchNoiseSwitch extends StatelessWidget {
+  const SketchNoiseSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+    frame: (context, row) => Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: CustomPaint(
+        painter: _RoughBox('hpSwitch', line: _C.gray),
+        child: Padding(padding: const EdgeInsets.fromLTRB(6, 2, 6, 2), child: row),
+      ),
+    ),
+    item: (context, m, on) => CustomPaint(
+      painter: on ? _Circled('hp${m.id}') : null,
+      child: SizedBox(
+        width: 34,
+        height: 34,
+        child: Center(
+          child: DpIcon(m.icon, size: 17, stroke: 1.9, color: on ? const Color(0xFF4A47B1) : const Color(0xFF343A40)),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A hand-drawn marker circle with a soft fill, as if the choice had been ringed by hand.
+class _Circled extends CustomPainter {
+  const _Circled(this.seed);
+  final String seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = _Rng(_hash(seed));
+    final c = size.center(Offset.zero);
+    final rx = size.width / 2 - 2.5, ry = size.height / 2 - 3;
+    final fill = Path();
+    for (var i = 0; i <= 24; i++) {
+      final t = i / 24 * 2 * math.pi, k = 1 + (r() - .5) * .06;
+      final o = c + Offset(rx * .92 * k * math.cos(t), ry * .92 * k * math.sin(t));
+      i == 0 ? fill.moveTo(o.dx, o.dy) : fill.lineTo(o.dx, o.dy);
+    }
+    canvas.drawPath(fill..close(), Paint()..color = const Color(0xFFE0DFFF));
+    final ring = Path();
+    _rellipse(ring, c.dx, c.dy, rx, ry, r);
+    canvas.drawPath(ring, _stroke(_sc(_C.violet), 1.5));
+  }
+
+  @override
+  bool shouldRepaint(_Circled o) => o.seed != seed;
+}
 
 /// `.btn`: a rough box button, optionally filled.
 Widget _btn(

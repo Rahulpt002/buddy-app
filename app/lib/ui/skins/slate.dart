@@ -6,6 +6,7 @@ import '../icons.dart';
 import '../skin.dart';
 import 'slate_pages.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 
 /// Concept 1 — Slate: the reference UI, tightened. Icon rail (or bottom bar), cards.
 class SlateSkin extends Skin {
@@ -124,7 +125,10 @@ class SlateSkin extends Skin {
               padding: const EdgeInsets.only(top: 6),
               width: 36,
               decoration: BoxDecoration(border: Border(top: BorderSide(color: t.line))),
-              child: _status(a, axis: Axis.vertical),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const _NoiseSwitch(axis: Axis.vertical),
+                _status(a, axis: Axis.vertical),
+              ]),
             ),
           ]),
         ),
@@ -157,8 +161,56 @@ class SlateSkin extends Skin {
                   ),
                 ),
               ),
+            const _NoiseSwitch(axis: Axis.horizontal),
             _status(a, axis: Axis.vertical),
           ]),
         ),
       ]);
+}
+
+/// Headphones' noise control, beside the connection status: a `.seg`-style capsule whose
+/// selected mode is the amber pill. Upright in the rail (HpSwitch lays its buttons out in
+/// a row, so the group is turned and each button turned back), a row in the bottom bar.
+class _NoiseSwitch extends StatelessWidget {
+  const _NoiseSwitch({required this.axis});
+  final Axis axis;
+
+  static const _t = SlateSkin.t;
+
+  @override
+  Widget build(BuildContext context) {
+    final up = axis == Axis.vertical;
+    return HpSwitch(
+      frame: (context, row) {
+        final capsule = Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: _t.surface,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: _t.line),
+          ),
+          child: up ? RotatedBox(quarterTurns: 1, child: row) : row,
+        );
+        return Padding(
+          padding: up ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(left: 6, right: 10),
+          child: capsule,
+        );
+      },
+      item: (context, m, on) {
+        final b = AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          // In the rail the button is turned: width here is its height on screen.
+          width: up ? 27 : 36,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? _t.accent : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: DpIcon(m.icon, size: 17, color: on ? _t.onAccent : SlateSkin.iconIdle),
+        );
+        return up ? RotatedBox(quarterTurns: 3, child: b) : b;
+      },
+    );
+  }
 }

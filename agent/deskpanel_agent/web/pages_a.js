@@ -311,7 +311,7 @@ charts.muTitle = el => {
 page('music', {
   sub: () => { const m = media(); return m && m.source ? esc(m.source) + (m.playing ? '' : ', paused') : ''; },
   sig: () => { seen(); const m = media(), a = T['media.art'], c = m?.can || {};
-    return [T.media?.status, m ? tkey(m) : '', m?.playing, m?.source, m?.art_id, !!(m && a && a.b64 && a.art_id === m.art_id), !!ok('shortcuts'), c.prev, c.next, c.seek, c.play_pause].join('|'); },
+    return [T.media?.status, m ? tkey(m) : '', m?.playing, m?.source, m?.output?.name, m?.output?.kind, m?.art_id, !!(m && a && a.b64 && a.art_id === m.art_id), !!ok('shortcuts'), c.prev, c.next, c.seek, c.play_pause].join('|'); },
   render: () => {
     seen();
     const m = media(), mo = ok('media'), c = m?.can || {};
@@ -320,7 +320,7 @@ page('music', {
     const cover0 = m ? artFor(m) : `<div style="height:100%;opacity:.55">${art(258, 2)}</div>`;
     const mid = m ? `<div class="lab">${m.playing ? 'Now playing' : 'Paused'}</div><div data-c="muTitle" style="margin-top:6px"></div>
         <div class="ell" style="font-size:24px;color:var(--mu);margin-top:6px">${esc(m.artist || '')}</div>
-        <div class="row" style="margin-top:8px;min-width:0"><span class="mu ell" style="font-size:16px;min-width:0">${esc(m.album || '')}</span>${m.source ? pill(`${icon('music')}<span>${esc(m.source)}</span>`, 'height:30px;font-size:13px;flex:none') : ''}</div>
+        <div class="row" style="margin-top:8px;min-width:0"><span class="mu ell" style="font-size:16px;min-width:0">${esc(m.album || '')}</span>${m.source ? pill(`${icon('music')}<span>${esc(m.source)}</span>`, 'height:30px;font-size:13px;flex:none') : ''}${DP.outPill(m)}</div>
         <div style="margin-top:30px">${slider('music', c.seek === false ? '' : 'seek')}</div><div class="row mu" style="font-size:13px;margin-top:4px"><span data-b="trPos"></span><span class="sp"></span><span data-b="trLeft"></span></div>
         <div class="row" style="justify-content:center;gap:24px;margin-top:18px">${gbtn(icon('prev'), 'prev', '', 'circ', `aria-label="Previous track" style="width:72px;height:72px"${dis(c.prev)}`)}${gbtn(icon(m.playing ? 'pause' : 'play'), 'play', '', 'circ xl', `aria-label="${m.playing ? 'Pause' : 'Play'}" style="width:96px;height:96px"${dis(c.play_pause)}`)}${gbtn(icon('next'), 'next', '', 'circ', `aria-label="Next track" style="width:72px;height:72px"${dis(c.next)}`)}</div>${vol}`
       : mo ? `<div class="lab">Now playing</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1.04;margin-top:6px">Nothing playing</div><div style="font-size:20px;color:var(--mu);margin-top:10px;line-height:1.3">Play something in Spotify or Apple Music on the Mac and it shows up here.</div>${vol}`

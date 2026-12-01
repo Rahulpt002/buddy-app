@@ -12,11 +12,12 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/proto/models.dart';
 import '../../core/settings.dart';
 import '../fmt.dart';
 import '../icons.dart';
+import '../pages/kit.dart';
 import '../widgets/common.dart';
+import '../widgets/hp_switch.dart';
 
 // ------------------------------------------------------------------ colours
 
@@ -73,7 +74,7 @@ String lqIn(CalEvent e, DateTime now) {
 
 // ------------------------------------------------------------------ glass mode
 
-/// Clear (the default) or Tinted glass: the top-bar switch, saved as `liquid.glass`.
+/// Clear (the default) or Tinted glass: Settings → Theme → Glass, saved as `liquid.glass`.
 enum LqGlassMode { clear, tinted }
 
 class LqGlassModeNotifier extends Notifier<LqGlassMode> {
@@ -83,9 +84,11 @@ class LqGlassModeNotifier extends Notifier<LqGlassMode> {
   LqGlassMode build() =>
       ref.read(prefsProvider).getString(key) == 'tinted' ? LqGlassMode.tinted : LqGlassMode.clear;
 
-  void toggle() {
-    state = state == LqGlassMode.clear ? LqGlassMode.tinted : LqGlassMode.clear;
-    ref.read(prefsProvider).setString(key, state.name);
+  void toggle() => set(state == LqGlassMode.clear ? LqGlassMode.tinted : LqGlassMode.clear);
+
+  void set(LqGlassMode m) {
+    state = m;
+    ref.read(prefsProvider).setString(key, m.name);
   }
 }
 
@@ -531,3 +534,35 @@ Widget lqGrid(List<(int, List<(int, Widget)>)> rows, {double gap = 12}) => Colum
         ),
       ],
     ]);
+
+// ------------------------------------------------------------------ headphones
+
+/// The Sony headphones' noise control in the top bar (Mac agent, `headphones.mode`): three
+/// glass icon buttons, noise cancelling (sealed cups) · ambient (sound coming in) · off. Shown
+/// only while the Mac reaches the headphones' controls. The tapped mode lights up at once and
+/// a toast names it; the headphones' own button updates it too.
+class LqNoiseSwitch extends StatelessWidget {
+  const LqNoiseSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) => HpSwitch(
+        frame: (context, row) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: SizedBox(
+            height: 34,
+            child: LqGlass(radius: 99, shadow: false, padding: const EdgeInsets.all(2), child: row),
+          ),
+        ),
+        item: (context, m, on) => AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: 38,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? const Color(0xE6FFFFFF) : const Color(0x00FFFFFF),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: DpIcon(m.icon, size: 18, color: on ? lqInk : lqTx),
+        ),
+      );
+}

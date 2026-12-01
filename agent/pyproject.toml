@@ -22,6 +22,8 @@ dependencies = [
   "paho-mqtt>=2.0",
   "pystray>=0.19; sys_platform == 'darwin'",
   "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",  # event tap for sharing the mouse
+  "pyobjc-framework-IOBluetooth>=10; sys_platform == 'darwin'",  # Sony headphones noise control
+  "pyobjc-framework-CoreBluetooth>=10; sys_platform == 'darwin'",  # Bluetooth permission check
 ]
 
 [project.optional-dependencies]

@@ -1,0 +1,9 @@
+{
+  "status": "ok",
+  "connected": true,
+  "name": "WH-1000XM6",
+  "mode": "nc",
+  "battery": 80,
+  "charging": false,
+  "firmware": "3.1.5"
+}
