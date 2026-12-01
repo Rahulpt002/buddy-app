@@ -55,6 +55,7 @@ class MosaicSkin extends Skin {
         PageId.slack => const Color(0xFF8F3A91), // Slack aubergine, lifted to read on black
         PageId.github => const Color(0xFF3DD68C),
         PageId.shortcuts => const Color(0xFFD9D9D4),
+        PageId.pet => const Color(0xFFF0A06B),
       };
 
   /// `--on`: ink on a page-coloured tile (white on the two dark colours).

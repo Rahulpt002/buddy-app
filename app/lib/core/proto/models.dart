@@ -572,6 +572,84 @@ class HeadphonesData implements TopicData {
   final int? battery;
 }
 
+// ----------------------------------------------------------------- pet
+
+/// The desk pet's shared state. The laptop owns it (needs drift in real time there), so
+/// the phone and the desk page show the same cat; clients only send events.
+class PetSettings {
+  PetSettings(Json j)
+      : show = (j['show'] as bool?) ?? true,
+        follow = (j['follow'] as bool?) ?? true,
+        climb = (j['climb'] as bool?) ?? true,
+        focusNap = (j['focus_nap'] as bool?) ?? true,
+        music = (j['music'] as bool?) ?? true,
+        sound = (j['sound'] as bool?) ?? false,
+        size = (j['size'] as String?) ?? 'm',
+        activity = (j['activity'] as String?) ?? 'normal';
+  final bool show, follow, climb, focusNap, music, sound;
+
+  /// 's' | 'm' | 'l'.
+  final String size;
+
+  /// 'calm' | 'normal' | 'zoomy'.
+  final String activity;
+}
+
+class PetItem {
+  PetItem(Json j)
+      : id = _i(j['id']) ?? 0,
+        at = _i(j['at']) ?? 0;
+  final int id, at;
+}
+
+class PetDiary {
+  PetDiary(Json j)
+      : at = DateTime.fromMillisecondsSinceEpoch(_i(j['at']) ?? 0),
+        text = (j['text'] as String?) ?? '';
+  final DateTime at;
+  final String text;
+}
+
+class PetData implements TopicData {
+  PetData(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        name = (j['name'] as String?) ?? '',
+        settings = PetSettings((j['settings'] as Json?) ?? const {}),
+        hunger = _d(j['hunger']) ?? 0,
+        energy = _d(j['energy']) ?? 100,
+        fun = _d(j['fun']) ?? 100,
+        bond = _d(j['bond']) ?? 0,
+        annoy = _d(j['annoy']) ?? 0,
+        mood = (j['mood'] as String?) ?? 'content',
+        asleep = (j['asleep'] as bool?) ?? false,
+        happyUntil = _i(j['happy_until']) ?? 0,
+        lastTouch = _i(j['last_touch']) ?? 0,
+        begSince = _i(j['beg_since']) ?? 0,
+        level = _i(j['level']) ?? 1,
+        bondName = (j['bond_name'] as String?) ?? '',
+        bowl = j['bowl'] is Map ? PetItem(j['bowl'] as Json) : null,
+        treats = [for (final t in (j['treats'] as List?) ?? const []) PetItem(t as Json)],
+        diary = [for (final d in (j['diary'] as List?) ?? const []) PetDiary(d as Json)];
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+  final String name;
+  final PetSettings settings;
+  final double hunger, energy, fun, bond, annoy;
+
+  /// happy | playful | content | hungry | sleepy | sad | angry (without the phone's
+  /// focus-timer override).
+  final String mood;
+  final bool asleep;
+  final int happyUntil, lastTouch, begSince, level;
+  final String bondName;
+  final PetItem? bowl;
+  final List<PetItem> treats;
+  final List<PetDiary> diary;
+}
+
 // ----------------------------------------------------------------- registry
 
 /// Parses a topic payload. Non-ok payloads parse to [StatusOnly] so pages can show a
@@ -591,11 +669,12 @@ TopicData parseTopic(String topic, Json j) {
     'shortcuts' => ShortcutsData(j),
     'calendar' => CalendarData(j),
     'headphones' => HeadphonesData(j),
+    'pet' => PetData(j),
     _ => StatusOnly(j),
   };
 }
 
 const allTopics = [
   'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
-  'calendar', 'headphones',
+  'calendar', 'headphones', 'pet',
 ];

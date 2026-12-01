@@ -1,0 +1,179 @@
+/* Desk pet (concept 16 Liquid, pet.css). #screen carries .liquid, so the concept selectors apply as they are. */
+/* ============================================================
+   Desk pet — a cat that lives on top of the Liquid Glass UI.
+   Drawn from the reference photos: long cream-white fur, flame-point ears and tail,
+   a tan blaze down the nose, pale blue eyes, and a permanently unimpressed look.
+   ============================================================ */
+.liquid { --fur: #FBF6EE; --fur2: #EDE2D2; --cream: #F1CFA8; --flame: #E3AE80; --tan: #C39A72; --nose: #EFA3A6; --iris: #A8CDEE; --pupil: #262B36; --mouth: #8A6F60; }
+
+/* ---------- The cat drawing ---------- */
+.cat { display: block; overflow: visible; }
+.cat g, .cat path, .cat ellipse, .cat rect, .cat circle { transform-box: view-box; }
+.cat .p-sit, .cat .p-loaf, .cat .eye-happy, .cat .eye-sleep, .cat .m-happy, .cat .m-open { display: none; }
+.cat.pose-sit .p-stand, .cat.pose-loaf .p-stand { display: none; }
+.cat.pose-sit .p-sit, .cat.pose-loaf .p-loaf { display: inline; }
+.cat .head-pos { transition: transform .22s ease; transform-origin: 102px 52px; }
+.cat .head { transform-origin: 102px 52px; }
+.cat.pose-sit .head-pos { transform: translate(-32px, -8px); }
+.cat.pose-loaf .head-pos { transform: translate(-4px, 33px) rotate(5deg); }
+.cat .c-inner { transform-origin: 70px 104px; transform: rotate(var(--tilt, 0deg)); }
+
+/* tail */
+.cat .tail { transform-origin: 40px 74px; animation: catSway 2.6s ease-in-out infinite alternate; }
+.cat .tail-s { transform-origin: 92px 98px; animation: catSwayS 2.2s ease-in-out infinite alternate; }
+@keyframes catSway { from { transform: rotate(-6deg); } to { transform: rotate(9deg); } }
+@keyframes catSwayS { from { transform: rotate(-4deg); } to { transform: rotate(7deg); } }
+.cat.run .tail, .cat.air .tail { animation: none; transform: rotate(-42deg); }
+.cat.mood-happy .tail { animation: catQuiver .9s ease-in-out infinite alternate; }
+@keyframes catQuiver { from { transform: rotate(14deg); } to { transform: rotate(22deg); } }
+.cat.mood-sad .tail { animation: none; transform: rotate(-58deg); }
+.cat.mood-angry .tail, .cat.puff .tail { animation: catFlick .32s ease-in-out infinite alternate; }
+.cat.mood-angry .tail .t1, .cat.puff .tail .t1 { stroke-width: 25px; }
+.cat.mood-angry .tail-s, .cat.away .tail-s { animation: catFlickS .28s ease-in-out infinite alternate; }
+@keyframes catFlick { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+@keyframes catFlickS { from { transform: rotate(-9deg); } to { transform: rotate(12deg); } }
+
+/* legs */
+.cat .leg { transform-origin: var(--px) var(--py); }
+.cat.walk .nr, .cat.walk .lf { animation: catLegA .52s linear infinite; }
+.cat.walk .nf, .cat.walk .lr { animation: catLegB .52s linear infinite; }
+.cat.run .nr, .cat.run .lr { animation: catRunA .26s linear infinite; }
+.cat.run .nf, .cat.run .lf { animation: catRunB .26s linear infinite; }
+@keyframes catLegA { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-22deg); } }
+@keyframes catLegB { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+@keyframes catRunA { 0%, 100% { transform: rotate(44deg); } 50% { transform: rotate(-30deg); } }
+@keyframes catRunB { 0%, 100% { transform: rotate(-44deg); } 50% { transform: rotate(30deg); } }
+.cat.walk .c-bob { animation: catBob .26s ease-in-out infinite alternate; }
+.cat.run .c-bob { animation: catBob .13s ease-in-out infinite alternate; }
+@keyframes catBob { from { transform: translateY(0); } to { transform: translateY(-2.2px); } }
+.cat.air .nf, .cat.air .lf { transform: rotate(-62deg); }
+.cat.air .nr, .cat.air .lr { transform: rotate(60deg); }
+.cat.vert .c-inner { transform: rotate(-90deg); }
+.cat.vert .head-pos { transform: rotate(90deg); }
+.cat.vert.climb .nr, .cat.vert.climb .lf { animation: catLegA .3s linear infinite; }
+.cat.vert.climb .nf, .cat.vert.climb .lr { animation: catLegB .3s linear infinite; }
+.cat.vert.held .leg { animation: catDangle 1.1s ease-in-out infinite alternate; }
+.cat.vert.held .tail { animation: catSway 1.4s ease-in-out infinite alternate; }
+@keyframes catDangle { from { transform: rotate(-9deg); } to { transform: rotate(11deg); } }
+.cat.crouch .c-bob { transform-origin: 70px 104px; animation: catWiggle .16s linear infinite alternate; }
+@keyframes catWiggle { from { transform: scaleY(.84) translateX(-1.6px); } to { transform: scaleY(.84) translateX(1.6px); } }
+.cat.knead .nf { animation: catKnead .46s ease-in-out infinite alternate; }
+.cat.knead .lf { animation: catKnead .46s ease-in-out infinite alternate-reverse; }
+@keyframes catKnead { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+.cat.puff .c-bob { transform-origin: 70px 104px; transform: scale(1.07, 1.16); }
+.cat.stretch .c-bob { transform-origin: 70px 104px; animation: catStretch 1.6s ease-in-out both; }
+@keyframes catStretch { 0%, 100% { transform: none; } 45%, 70% { transform: scale(1.16, .86) skewX(-8deg); } }
+.cat.eat .head-pos { transform: translate(5px, 23px) rotate(16deg); }
+.cat.eat .m-open { animation: catMunch .28s ease-in-out infinite alternate; transform-origin: 102px 60px; }
+@keyframes catMunch { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+/* sitting extras */
+.cat .paw-r { transform-origin: 76px 84px; }
+.cat.beg .paw-r { animation: catWave .5s ease-in-out infinite alternate; }
+@keyframes catWave { from { transform: rotate(-138deg); } to { transform: rotate(-166deg); } }
+.cat.beg .paw-r rect, .cat.groom .paw-r rect { stroke: #E4D8C6; stroke-width: .7px; }
+.cat.groom .paw-r { transform: rotate(-172deg) translate(1px, 3px); }
+.cat.groom .head { animation: catLick .42s ease-in-out infinite alternate; }
+@keyframes catLick { from { transform: rotate(8deg) translateY(4px); } to { transform: rotate(14deg) translateY(7px); } }
+.cat.bop .head { animation: catBop .5s ease-in-out infinite alternate; }
+@keyframes catBop { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.cat.breathe .body-l { transform-origin: 66px 104px; animation: catBreathe 2.4s ease-in-out infinite alternate; }
+@keyframes catBreathe { from { transform: scaleY(1); } to { transform: scaleY(1.07); } }
+.cat.away .face { display: none; }
+
+/* ears */
+.cat .ear { transition: transform .2s; }
+.cat .el { transform-origin: 92px 30px; } .cat .er { transform-origin: 112px 30px; }
+.cat.x-angry .el { transform: rotate(-34deg) translateY(3px); } .cat.x-angry .er { transform: rotate(34deg) translateY(3px); }
+.cat.x-sad .el { transform: rotate(-20deg) translateY(2px); } .cat.x-sad .er { transform: rotate(20deg) translateY(2px); }
+.cat.x-wide .el { transform: rotate(4deg) translateY(-1px); } .cat.x-wide .er { transform: rotate(-4deg) translateY(-1px); }
+.cat.x-neutral .er { animation: catTwitch 7s linear infinite; }
+@keyframes catTwitch { 0%, 91%, 100% { transform: rotate(0deg); } 93% { transform: rotate(14deg); } 95% { transform: rotate(-4deg); } 97% { transform: rotate(10deg); } }
+
+/* eyes: the default is half-lidded and unimpressed */
+.cat .lid { transition: transform .16s; transform: translateY(3.4px); }
+.cat .ll { transform-origin: 91px 48px; } .cat .lr2 { transform-origin: 113px 48px; }
+.cat.x-neutral .lid { animation: catBlink 5.2s linear infinite; }
+@keyframes catBlink { 0%, 94%, 100% { transform: translateY(3.4px); } 96.5% { transform: translateY(10px); } }
+.cat.x-wide .lid { transform: translateY(-2.5px); }
+.cat.x-angry .ll { transform: translateY(4px) rotate(18deg); } .cat.x-angry .lr2 { transform: translateY(4px) rotate(-18deg); }
+.cat.x-sad .ll { transform: translateY(3.6px) rotate(-16deg); } .cat.x-sad .lr2 { transform: translateY(3.6px) rotate(16deg); }
+.cat .look { transform: translate(var(--ex, 0px), var(--ey, 0px)); transition: transform .12s linear; }
+.cat .pupil { transform-origin: center; transform-box: fill-box; transition: transform .2s; }
+.cat.x-angry .pupil { transform: scaleX(.5); }
+.cat.x-wide .pupil { transform: scale(1.5, 1.2); }
+.cat.x-sad .look { transform: translate(0, 1.2px); }
+.cat.x-happy .eyeball, .cat.x-sleep .eyeball { display: none; }
+.cat.x-happy .eye-happy, .cat.x-sleep .eye-sleep { display: inline; }
+.cat.x-happy .m-grump, .cat.x-open .m-grump { display: none; }
+.cat.x-happy .m-happy { display: inline; }
+.cat.x-open .m-open, .cat.eat .m-open { display: inline; }
+.cat.eat .m-grump { display: none; }
+
+/* ---------- The living layer ---------- */
+.liquid .pet-layer { position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+.liquid .pet-layer.off { display: none; }
+.liquid .pet { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; --cw: 100px; --ch: 79px; }
+.liquid .pet .cat { position: absolute; width: var(--cw); height: var(--ch); left: calc(var(--cw) * -.5); top: calc(var(--ch) * -.9455); }
+.liquid .pet .flip { position: absolute; left: 0; top: 0; transform: scaleX(var(--dir, 1)); }
+.liquid .pet .hit { position: absolute; left: calc(var(--cw) * -.42); top: calc(var(--ch) * -.92); width: calc(var(--cw) * .84); height: calc(var(--ch) * .92); border-radius: 40%; pointer-events: auto; cursor: grab; touch-action: none; }
+.liquid .pet.held .hit { cursor: grabbing; }
+.liquid .pet .shadow { position: absolute; left: calc(var(--cw) * -.36); top: -5px; width: calc(var(--cw) * .72); height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.34), transparent); transition: opacity .2s; }
+.liquid .pet.inair .shadow { opacity: 0; }
+.liquid .pet .cat { filter: drop-shadow(0 3px 5px rgba(20,16,40,.28)); }
+
+/* speech bubble and little reactions use the same glass as the rest of the app */
+.liquid .pet .bubble { --r: 16px; position: absolute; left: 0; bottom: calc(var(--ch) + 6px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; padding: 6px 12px; white-space: nowrap; font-size: 12.5px; font-weight: 650; pointer-events: auto; animation: petPop .28s cubic-bezier(.3, 1.6, .5, 1); }
+.liquid .pet .bubble.on { display: inline-flex; }
+.liquid .pet .bubble > * { position: relative; z-index: 3; }
+.liquid .pet .bubble .ic { font-size: 15px; }
+.liquid .pet .bubble button { height: 24px; padding: 0 10px; border-radius: 99px; background: rgba(255,255,255,.92); color: #1a1a22; font-weight: 700; font-size: 12px; }
+.liquid .pet .bubble::after { content: none; }
+@keyframes petPop { from { transform: translateX(-50%) scale(.5); opacity: 0; } }
+.liquid .pet .fx { position: absolute; left: 0; top: 0; }
+.liquid .pet .fx > * { position: absolute; left: var(--x, 0px); top: calc(var(--ch) * -1 + var(--y, 0px)); font-weight: 800; font-size: 15px; animation: petFloat 1.5s ease-out forwards; text-shadow: 0 1px 6px rgba(0,0,0,.3); }
+.liquid .pet .fx svg { width: 16px; height: 16px; display: block; }
+@keyframes petFloat { from { transform: translate(-50%, 0) scale(.6); opacity: 0; } 18% { opacity: 1; transform: translate(-50%, -8px) scale(1); } to { transform: translate(calc(-50% + var(--dx, 0px)), -44px) scale(1); opacity: 0; } }
+
+.liquid .pet-item { position: absolute; left: 0; top: 0; }
+.liquid .pet-bowl svg { position: absolute; left: -22px; top: -21px; width: 44px; height: 22px; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
+.liquid .pet-treat svg { position: absolute; left: -9px; top: -12px; width: 18px; height: 12px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.liquid .pet-laser { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, #FF3B3B 34%, rgba(255,59,59,.0) 72%); box-shadow: 0 0 14px 5px rgba(255,60,60,.55); display: none; }
+.liquid .pet-laser.on { display: block; }
+
+/* ---------- Pet page ---------- */
+.liquid .petpg .stage { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+.liquid .petpg .pedestal { position: relative; height: 92%; max-height: 330px; aspect-ratio: 140 / 110; }
+.liquid .petpg .pedestal::before { content: ""; position: absolute; left: 8%; right: 12%; bottom: -3%; height: 20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.38), rgba(255,255,255,0)); }
+.liquid .petpg .stage .cat { position: relative; height: 100%; width: 100%; filter: drop-shadow(0 8px 14px rgba(20,16,40,.3)); }
+.liquid .petpg .nm { width: 100%; background: none; border: 0; color: inherit; font: inherit; font-size: 26px; font-weight: 750; letter-spacing: -.02em; padding: 0; outline: none; border-bottom: 1.5px solid transparent; }
+.liquid .petpg .nm:hover, .liquid .petpg .nm:focus { border-bottom-color: rgba(255,255,255,.5); }
+.liquid .petpg .hearts { display: flex; gap: 3px; min-width: 80px; min-height: 12px; }
+.liquid .petpg .hearts svg { width: 17px; height: 17px; }
+.liquid .petpg .need { display: grid; grid-template-columns: 62px 1fr 38px; gap: 10px; align-items: center; margin-top: 9px; }
+.liquid .petpg .need b { text-align: right; font-variant-numeric: tabular-nums; }
+.liquid .petpg .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.liquid .petpg .acts .gbtn { height: 44px; padding: 0 8px; font-size: 13px; }
+.liquid .petpg .acts .gbtn[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #16161d; }
+.liquid .petpg .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.liquid .petpg .chips button { height: 28px; padding: 0 12px; border-radius: 99px; font-size: 12.5px; font-weight: 650; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+.liquid .petpg .chips button[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #16161d; }
+.liquid .petpg .set { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; width: 100%; }
+.liquid .petpg .set + .set { border-top: 1px solid var(--sep); }
+.liquid .petpg .set span { flex: 1; }
+.liquid .petpg .set small { display: block; color: var(--mu); font-size: 11.5px; font-weight: 500; }
+.liquid .sw { flex: none; width: 46px; height: 28px; border-radius: 99px; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); position: relative; transition: background .25s; }
+.liquid .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.3, 1.5, .5, 1); }
+.liquid [aria-pressed="true"] > .sw { background: #53D979; }
+.liquid [aria-pressed="true"] > .sw::after { transform: translateX(18px); }
+.liquid .petpg .diary div { display: grid; grid-template-columns: 48px 1fr; gap: 8px; padding: 4px 0; font-size: 12.5px; }
+.liquid .petpg .diary div + div { border-top: 1px solid var(--sep); }
+.liquid .petpg .diary span:first-child { color: var(--mu); font-variant-numeric: tabular-nums; }
+.liquid .petpg .scroll { overflow: auto; scrollbar-width: none; min-height: 0; }
+.liquid .petpg.compact .acts { gap: 6px; }
+.liquid .petpg.compact .acts .gbtn { height: 34px; font-size: 12px; }
+.liquid .petpg.compact .need { margin-top: 6px; grid-template-columns: 50px 1fr 34px; font-size: 12.5px; }
+.liquid .petpg.compact .set { padding: 5px 0; font-size: 12.5px; }
+.liquid .petpg.compact .hearts svg { width: 12px; height: 12px; }
+.liquid .petpg.compact .hearts { gap: 1px; }
+.liquid .petpg.compact .pedestal { max-height: 150px; }

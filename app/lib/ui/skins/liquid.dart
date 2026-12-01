@@ -12,6 +12,8 @@ import '../pages/kit.dart';
 import '../skin.dart';
 import '../widgets/aurora.dart' show ArtPalette;
 import '../widgets/common.dart';
+import '../pet/pet_layer.dart';
+import '../pet/pet_ledges.dart';
 import 'liquid_kit.dart';
 import 'liquid_pages.dart';
 
@@ -62,6 +64,7 @@ class LiquidSkin extends Skin {
     PageId.slack: [Color(0xFF7A2A7E), Color(0xFFE01E5A), Color(0xFF36C5F0), Color(0xFF1A0B1E)],
     PageId.github: [Color(0xFF2EA043), Color(0xFF1F6FEB), Color(0xFF0E7A62), Color(0xFF0B1A28)],
     PageId.shortcuts: [Color(0xFF4B5170), Color(0xFF6B5BFF), Color(0xFF2E7A8C), Color(0xFF12131C)],
+    PageId.pet: [Color(0xFFF0A06B), Color(0xFF7FB4E6), Color(0xFFF08DAA), Color(0xFF2B2036)],
   };
 
   /// Page titles and subtitles (concept `PAGES` / `SUB`).
@@ -114,7 +117,9 @@ class _LiquidShell extends ConsumerWidget {
     Widget wall(List<Color> c) => LqWall(colors: c, gray: offline, shade: tinted ? .22 : .12, flow: playing && !offline);
     return LqGlassTint(
       tinted: tinted,
-      child: Stack(fit: StackFit.expand, children: [
+      // The desk pet lives on top of everything, so it keeps its place across pages.
+      child: PetHost(
+          child: Stack(fit: StackFit.expand, children: [
         // Music: the wallpaper takes the album art's colours.
         if (a.current == PageId.music)
           _MusicWall(fallback: base, builder: wall)
@@ -125,7 +130,7 @@ class _LiquidShell extends ConsumerWidget {
           Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 72), child: a.child)),
         ]),
         Positioned(left: 0, right: 0, bottom: 10, child: Center(child: _TabBar(a: a))),
-      ]),
+      ])),
     );
   }
 }
@@ -173,6 +178,7 @@ class _TopBar extends ConsumerWidget {
         PageId.slack => topicData<SlackData>(ref, 'slack')?.team ?? 'Messages',
         PageId.github => 'Last 12 months',
         PageId.shortcuts => 'Your laptop',
+        PageId.pet => 'Lives on your dashboard',
       };
 
   @override
@@ -213,7 +219,9 @@ class _TabBar extends StatelessWidget {
     final idx = a.pages.indexOf(a.current);
     final s = connSummary(a.conn);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      LqGlass(
+      PetLedge(
+        bar: true,
+        child: LqGlass(
         radius: 99,
         padding: const EdgeInsets.all(5),
         child: SizedBox(
@@ -250,7 +258,7 @@ class _TabBar extends StatelessWidget {
             ]),
           ]),
         ),
-      ),
+      )),
       const SizedBox(width: 8),
       Press(
         onTap: a.onStatusTap,

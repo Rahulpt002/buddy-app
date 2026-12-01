@@ -1,11 +1,14 @@
 """Write one sample payload per topic (from the mock provider) to shared/fixtures/."""
 import asyncio
 import json
+import tempfile
 import time
 from pathlib import Path
 
+from deskpanel_agent.collectors.pet import PetCollector
 from deskpanel_agent.hub import Hub
 from deskpanel_agent.mock import MockProvider
+from deskpanel_agent.storage import Store
 
 OUT = Path(__file__).resolve().parents[2] / "shared" / "fixtures"
 
@@ -14,8 +17,15 @@ async def main() -> None:
     hub = Hub()
     p = MockProvider()
     hub.add_provider(p)
-    await hub.start()
-    await hub.stop()
+    with tempfile.TemporaryDirectory() as d:
+        pet = PetCollector(Store(Path(d) / "pet.db"), clock=lambda: 1764580000.0)
+        hub.add_provider(pet)
+        await hub.start()
+        pet.brain.feed()
+        pet.brain.event("stroke", {"first": True})
+        pet.push()
+        await hub.stop()
+        pet.store.close()
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "_meta.json").write_text(json.dumps({"generated_at": int(time.time() * 1000)}) + "\n")
     for topic, frame in hub.latest.items():

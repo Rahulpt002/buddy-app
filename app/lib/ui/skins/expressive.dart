@@ -314,6 +314,7 @@ class _AppBar extends ConsumerWidget {
           PageId.slack => topicData<SlackData>(ref, 'slack')?.team ?? 'Messages',
           PageId.github => 'Last 12 months',
           PageId.shortcuts => 'Control your laptop',
+          PageId.pet => 'Lives on your dashboard',
         };
         return Padding(
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),

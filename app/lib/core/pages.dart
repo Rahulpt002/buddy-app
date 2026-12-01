@@ -9,7 +9,8 @@ enum PageId {
   timer('Timer', 'timer', {}),
   slack('Slack', 'slack', {'slack'}),
   github('GitHub', 'github', {'github', 'gitlab'}),
-  shortcuts('Shortcuts', 'shortcuts', {'shortcuts'});
+  shortcuts('Shortcuts', 'shortcuts', {'shortcuts'}),
+  pet('Pet', 'paw', {});
 
   const PageId(this.label, this.icon, this.topics);
   final String label;
@@ -24,6 +25,6 @@ enum PageId {
 /// Always subscribed so Home stays current. github is included because some themes' Home
 /// pages use it (Diorama's plant); slack because a new message opens the Slack page from
 /// anywhere. Both are cheap (GitHub is cached for 15 min; Slack only sends on new messages).
-const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones'};
+const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones', 'pet'};
 
 Set<String> topicsFor(PageId p) => {...homeTopics, ...p.topics};

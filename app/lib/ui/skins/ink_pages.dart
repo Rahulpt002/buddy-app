@@ -39,6 +39,7 @@ Widget inkPage(PageId id) => switch (id) {
   PageId.slack => const _Slack(),
   PageId.github => const _Github(),
   PageId.shortcuts => const _Shortcuts(),
+  PageId.pet => const SizedBox.shrink(), // the desk pet is Liquid-only
 };
 
 // ------------------------------------------------------------------ type

@@ -3,10 +3,10 @@
   "message": null,
   "limits": {
     "source": "statusline",
-    "updated_at": 1796108181517,
+    "updated_at": 1796114355099,
     "five_hour": {
       "used_pct": 38.0,
-      "resets_at": 1796116101517,
+      "resets_at": 1796122275099,
       "expired": false
     },
     "seven_day": {

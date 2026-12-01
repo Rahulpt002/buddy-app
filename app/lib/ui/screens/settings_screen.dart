@@ -213,13 +213,17 @@ class SettingsScreen extends ConsumerWidget {
                   child: ReorderableListView(
                     buildDefaultDragHandles: false,
                     onReorderItem: (a, b) => set((x) {
-                      final l = [...x.pages];
+                      // Rows are the pages this theme offers; others keep their slot.
+                      final l = [for (final p in x.pages) if (AppSettings.skinHasPage(x.skin, p)) p];
                       final p = l.removeAt(a);
                       l.insert(b, p);
+                      for (final (i, q) in x.pages.indexed) {
+                        if (!AppSettings.skinHasPage(x.skin, q)) l.insert(i.clamp(0, l.length), q);
+                      }
                       return x.copyWith(pages: l);
                     }),
                     children: [
-                      for (final (i, p) in s.pages.indexed)
+                      for (final (i, p) in [for (final p in s.pages) if (AppSettings.skinHasPage(s.skin, p)) p].indexed)
                         Container(
                           key: ValueKey(p),
                           margin: const EdgeInsets.only(bottom: 6),

@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import 'liquid_kit.dart';
 import 'liquid_pages_a.dart';
 import 'liquid_pages_b.dart';
+import 'liquid_pet.dart';
 
 Widget liquidPage(PageId id) => switch (id) {
       PageId.home => const _Home(),
@@ -30,6 +31,7 @@ Widget liquidPage(PageId id) => switch (id) {
       PageId.timer => const LqTimerPage(),
       PageId.slack => const LqSlackPage(),
       PageId.shortcuts => const LqControlsPage(),
+      PageId.pet => const LqPetPage(),
     };
 
 // ------------------------------------------------------------------ Home
@@ -217,6 +219,7 @@ class _Home extends ConsumerWidget {
         );
     return LqCard(
       onTap: onTap,
+      warm: true, // the cat's favourite nap spot
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         lqLab('Laptop'),
         const Spacer(),

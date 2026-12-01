@@ -103,6 +103,7 @@ Pages render a setup/empty state for anything other than `ok`.
 | `github` | every 15 min | GitHub GraphQL (cached) |
 | `shortcuts` | on change (mic/sound mute, volume) + every 5 s | OS audio APIs |
 | `calendar` | every 15 min | optional ICS URL (device calendar is read on the phone) |
+| `pet` | on every change (needs re-checked every 5 s, published when a rounded value or the mood changes, at least once a minute) | the agent's own store (the desk cat) |
 
 Weather and Timer are app-only and use no topic.
 
@@ -232,6 +233,23 @@ Tile catalog = built-ins + `[[shortcuts.custom]]` from agent config. The phone s
 "location":"Zoom","calendar":"Work","color":"#4A7DFF"}]}` — merged on the phone with
 device-calendar events.
 
+### `pet`
+The desk cat drawn by the phone (Liquid) and the desk page. The agent owns what it feels, so
+every screen shows the same cat; where it walks is up to each screen.
+`{"status":"ok","name":"Mochi","settings":{"show":true,"follow":true,"climb":true,"focus_nap":true,
+"music":true,"sound":false,"size":"s"|"m"|"l","activity":"calm"|"normal"|"zoomy"},
+"hunger":26.0,"energy":82.0,"fun":64.0,"bond":46.0,"annoy":0.0,
+"mood":"happy"|"playful"|"content"|"hungry"|"sleepy"|"sad"|"angry","asleep":false,
+"happy_until":0,"last_touch":…,"beg_since":0,"level":5,"bond_name":"Friendly",
+"bowl":{"id":3,"at":…}|null,"treats":[{"id":4,"at":…}],"diary":[{"at":…,"text":"Ate a full bowl"}]}`
+- Needs (0–100) drift in real time: fed → hungry in about 2.7 h, rested → sleepy in about 6 h,
+  played → bored in about 2 h; a nap takes about 20 min. Time the agent wasn't running counts
+  as a nap (capped at 8 h, no bond loss). Saved in the agent's SQLite `kv` table.
+- `mood` excludes the focus-timer nap: a screen shows `sleepy` itself while its focus timer runs
+  and `settings.focus_nap` is on.
+- Food is shared: a bowl or treat put out from one screen appears on all of them by `id`; the
+  screen whose cat eats it sends `pet.ate`, and anything left for 2 min is eaten anyway.
+
 ---
 
 ## 5. Actions (request / response)
@@ -257,6 +275,13 @@ Client times out after 10 s (speedtest: 90 s).
 | `slack.open` | `channel_id` | opens `slack://channel?id=…` on the laptop and marks that conversation read; id validated `[A-Z0-9]+` |
 | `mouse.displays` | – | macOS: `{"displays":[{"x","y","w","h","mm_w","mm_h","main","builtin"}]}`, global points + physical mm (0 if unknown), for the app's Phone position screen |
 | `mouse.setup` | `on`, `rect` `[x,y,w,h]` (the phone placed in the Mac's display arrangement, global points), `w`, `h` (phone screen, logical px) | macOS: share the laptop mouse with *this* phone where `rect` touches a display (see §5.1); `failed` without Accessibility permission, `unsupported` off macOS |
+| `pet.feed` | – | puts a food bowl out → `{"bowl": id}` (the existing one if already out) |
+| `pet.treat` | – | drops a treat → `{"treat": id}`; `busy` with 5 already out |
+| `pet.ate` | `bowl` \| `treat` (id) | a screen's cat ate it → `{"applied": bool}` (false if already eaten) |
+| `pet.event` | `kind`: `stroke` (`first`), `hiss`, `overstim`, `woken` (`gentle`), `picked`, `landed`, `sleep` (`warm`), `wake`, `play` (`fun` 0–30, batched ≤ 1 per 5 s), `touch`, `laser` | what happened on a screen; the agent applies the effect |
+| `pet.mood` | `mood` | the Pet tab's "Try a mood" (sets needs to produce it) |
+| `pet.nap` | – | sends the cat for a nap |
+| `pet.settings` | any of `name` (≤ 14 chars), `show`, `follow`, `climb`, `focus_nap`, `music`, `sound`, `size`, `activity` | partial update |
 
 Error codes: `bad_request`, `forbidden`, `unsupported`, `unconfigured`, `busy`, `failed`, `timeout`.
 

@@ -18,6 +18,7 @@ TOPICS = (
     "shortcuts",
     "calendar",
     "headphones",
+    "pet",
 )
 
 ACTIONS = (
@@ -33,6 +34,13 @@ ACTIONS = (
     "volume.set",
     "mouse.displays",
     "headphones.mode",
+    "pet.feed",
+    "pet.treat",
+    "pet.ate",
+    "pet.event",
+    "pet.mood",
+    "pet.nap",
+    "pet.settings",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -451,6 +459,54 @@ class CalendarData(TopicData):
     events: list[CalEvent] = Field(default_factory=list)
 
 
+# ------------------------------------------------------------------ pet
+
+PetMood = Literal["happy", "playful", "content", "hungry", "sleepy", "sad", "angry"]
+
+
+class PetSettings(M):
+    show: bool = True
+    follow: bool = True
+    climb: bool = True
+    focus_nap: bool = True
+    music: bool = True
+    sound: bool = False
+    size: Literal["s", "m", "l"] = "m"
+    activity: Literal["calm", "normal", "zoomy"] = "normal"
+
+
+class PetItem(M):
+    id: int
+    at: int
+
+
+class PetDiary(M):
+    at: int
+    text: str
+
+
+class PetData(TopicData):
+    """The desk cat. Needs live on the agent (real time) so every screen shows the same cat;
+    where it walks is up to each screen."""
+    name: str = "Mochi"
+    settings: PetSettings = Field(default_factory=PetSettings)
+    hunger: float = 26.0
+    energy: float = 82.0
+    fun: float = 64.0
+    bond: float = 46.0
+    annoy: float = 0.0
+    mood: PetMood = "content"
+    asleep: bool = False
+    happy_until: int = 0
+    last_touch: int = 0
+    beg_since: int = 0
+    level: int = 5
+    bond_name: str = "Friendly"
+    bowl: PetItem | None = None
+    treats: list[PetItem] = Field(default_factory=list)
+    diary: list[PetDiary] = Field(default_factory=list)
+
+
 TOPIC_MODELS: dict[str, type[M]] = {
     "system": SystemData,
     "network": NetworkData,
@@ -463,4 +519,5 @@ TOPIC_MODELS: dict[str, type[M]] = {
     "gitlab": GithubData,  # same shape: the phone shows either with one layout
     "shortcuts": ShortcutsData,
     "calendar": CalendarData,
+    "pet": PetData,
 }

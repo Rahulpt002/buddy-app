@@ -54,4 +54,12 @@ const iconPaths = <String, String>{
   'ancOn': '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/><rect x="15.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/>',
   'ambient': '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M2.2 12.8a5 5 0 0 0 0 7.4M21.8 12.8a5 5 0 0 1 0 7.4"/>',
   'ancOff': '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M3 3.5l18 17"/>',
+  // Desk pet (concept 16, Pet tab).
+  'paw': '<ellipse cx="6.6" cy="10.4" rx="1.9" ry="2.4"/><ellipse cx="10.2" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="14.6" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="18" cy="10.4" rx="1.9" ry="2.4"/><path d="M12.3 11.6c-2.900 0-5.400 2.500-5.400 5 0 1.700 1.300 2.700 2.900 2.700 1 0 1.600-.5 2.500-.5s1.500.5 2.500.5c1.600 0 2.900-1 2.900-2.700 0-2.500-2.500-5-5.400-5z"/>',
+  'bowl': '<path d="M3.500 11h17c0 5-3.300 8.500-6.500 8.500h-4C6.800 19.500 3.500 16 3.500 11z"/><path d="M7.500 8.200a2 2 0 0 1 3.600-.9 2.100 2.100 0 0 1 3.700 0 2 2 0 0 1 2.700.9"/>',
+  'fish': '<path d="M2.500 12c3-4.300 8.800-5.200 12.500-1.800L20.500 6.500v11L15 13.800C11.300 17.200 5.500 16.300 2.500 12z"/><circle cx="7" cy="11.300" r=".9" fill="currentColor" stroke="none"/>',
+  'laser': '<circle cx="12" cy="12" r="2.600" fill="currentColor" stroke="none"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
+  'heart': '<path d="M12 20s-7.500-4.600-7.500-10A4.100 4.100 0 0 1 12 7.800 4.100 4.100 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>',
+  'moon': '<path d="M20 14.300A8 8 0 0 1 9.700 4a8 8 0 1 0 10.300 10.300z"/>',
+  'call': '<path d="M4 5.500h16v10.500h-9l-4.500 3.500V16H4z"/><path d="M8.500 10.800h.01M12 10.800h.01M15.500 10.800h.01"/>',
 };

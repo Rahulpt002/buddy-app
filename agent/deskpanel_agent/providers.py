@@ -11,6 +11,7 @@ from .collectors.gitlab import GitlabCollector
 from .collectors.headphones import HeadphonesCollector
 from .collectors.media import MediaCollector
 from .collectors.network import NetworkCollector
+from .collectors.pet import PetCollector
 from .collectors.shortcuts import ShortcutsCollector
 from .collectors.slack import SlackCollector
 from .collectors.system import SystemCollector
@@ -26,6 +27,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
         NetworkCollector(store, cfg.network.ping_host, cfg.network.ping_port),
         MediaCollector(),
         HeadphonesCollector(),
+        PetCollector(store),
         ShortcutsCollector(store, cfg.shortcuts.custom),
         GithubCollector(store, cfg.github),
         GitlabCollector(store, cfg.gitlab),

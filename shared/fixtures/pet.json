@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "message": null,
+  "name": "Mochi",
+  "settings": {
+    "show": true,
+    "follow": true,
+    "climb": true,
+    "focus_nap": true,
+    "music": true,
+    "sound": false,
+    "size": "m",
+    "activity": "normal"
+  },
+  "hunger": 26.0,
+  "energy": 82.0,
+  "fun": 67.0,
+  "bond": 47.2,
+  "annoy": 0.0,
+  "mood": "happy",
+  "asleep": false,
+  "happy_until": 1764580005000,
+  "last_touch": 1764580000000,
+  "beg_since": 0,
+  "level": 5,
+  "bond_name": "Friendly",
+  "bowl": {
+    "id": 1,
+    "at": 1764580000000
+  },
+  "treats": [],
+  "diary": [
+    {
+      "at": 1764580000000,
+      "text": "Got some pets"
+    },
+    {
+      "at": 1764580000000,
+      "text": "Moved in"
+    }
+  ]
+}

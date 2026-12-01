@@ -78,7 +78,13 @@ async def _serve(args: argparse.Namespace, holder: dict | None = None) -> None:
     if args.mock:
         from .mock import MockProvider
 
+        from .collectors.pet import PetCollector
+        from .storage import Store
+
         hub.add_provider(MockProvider())
+        # The real cat logic (it needs nothing from the Mac), with its own save file so a mock
+        # run never touches your real cat.
+        hub.add_provider(PetCollector(Store(home_dir() / "mock-pet.db")))
         log.info("MOCK MODE: emitting fake data for every topic")
     else:
         from .providers import build_providers

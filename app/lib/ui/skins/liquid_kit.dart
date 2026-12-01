@@ -18,6 +18,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import '../pet/pet_ledges.dart';
 
 // ------------------------------------------------------------------ colours
 
@@ -191,16 +192,18 @@ class _GlassPainter extends CustomPainter {
   bool shouldRepaint(_GlassPainter o) => o.radius != radius || o.fill != fill || o.shadow != shadow;
 }
 
-/// `.glass.card`: padding 12/16, radius 26; tappable when [onTap] is set.
+/// `.glass.card`: padding 12/16, radius 26; tappable when [onTap] is set. Its top edge is a
+/// ledge for the desk pet; [warm] marks the laptop-load card, where the cat likes to nap.
 class LqCard extends StatelessWidget {
-  const LqCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 12)});
+  const LqCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 12), this.warm = false});
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets padding;
+  final bool warm;
 
   @override
   Widget build(BuildContext context) {
-    final c = LqGlass(padding: padding, child: child);
+    final c = PetLedge(warm: warm, child: LqGlass(padding: padding, child: child));
     return onTap == null ? c : Press(onTap: onTap, scale: .985, child: c);
   }
 }

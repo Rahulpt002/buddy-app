@@ -120,7 +120,14 @@ const P = {
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
   ancOn: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/><rect x="15.5" y="13" width="4" height="7" rx="1.5" fill="currentColor"/>',
   ambient: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M2.2 12.8a5 5 0 0 0 0 7.4M21.8 12.8a5 5 0 0 1 0 7.4"/>',
-  ancOff: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M3 3.5l18 17"/>'
+  ancOff: '<path d="M6 14.5V12a6 6 0 0 1 12 0v2.5"/><rect x="4.5" y="13" width="4" height="7" rx="1.5"/><rect x="15.5" y="13" width="4" height="7" rx="1.5"/><path d="M3 3.5l18 17"/>',
+  /* desk pet (concept 16 Liquid) */
+  paw: '<ellipse cx="6.6" cy="10.4" rx="1.9" ry="2.4"/><ellipse cx="10.2" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="14.6" cy="6.4" rx="1.9" ry="2.5"/><ellipse cx="18" cy="10.4" rx="1.9" ry="2.4"/><path d="M12.3 11.6c-2.9 0-5.4 2.5-5.4 5 0 1.7 1.3 2.7 2.9 2.7 1 0 1.6-.5 2.5-.5s1.5.5 2.5.5c1.6 0 2.9-1 2.9-2.7 0-2.5-2.5-5-5.4-5z"/>',
+  bowl: '<path d="M3.5 11h17c0 5-3.3 8.5-6.5 8.5h-4C6.8 19.5 3.5 16 3.5 11z"/><path d="M7.5 8.2a2 2 0 0 1 3.6-.9 2.1 2.1 0 0 1 3.7 0 2 2 0 0 1 2.7.9"/>',
+  fish: '<path d="M2.5 12c3-4.3 8.8-5.2 12.5-1.8L20.5 6.5v11L15 13.8C11.3 17.2 5.5 16.3 2.5 12z"/><circle cx="7" cy="11.3" r=".9" fill="currentColor" stroke="none"/>',
+  laser: '<circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.8 4.1 4.1 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  call: '<path d="M4 5.5h16v10.5h-9l-4.5 3.5V16H4z"/><path d="M8.5 10.8h.01M12 10.8h.01M15.5 10.8h.01"/>'
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.shortcuts}</svg>`;
 
@@ -310,11 +317,12 @@ const SB = {
 /* ---------- Pages and shell ---------- */
 const PAGES = [['home', 'Overview', 'home'], ['system', 'System', 'system'], ['claude', 'Claude', 'claude'], ['calendar', 'Calendar', 'calendar'],
   ['weather', 'Weather', 'weather'], ['music', 'Music', 'music'], ['hotspot', 'Hotspot', 'hotspot'], ['timer', 'Timer', 'timer'],
-  ['slack', 'Slack', 'slack'], ['github', 'GitHub', 'github'], ['shortcuts', 'Controls', 'shortcuts']];
+  ['slack', 'Slack', 'slack'], ['github', 'GitHub', 'github'], ['shortcuts', 'Controls', 'shortcuts'], ['pet', 'Pet', 'paw']];
 const WALL = { home: ['#5B6CFF', '#FF6FB5', '#2FD3C5', '#1B1640'], system: ['#1C8CA8', '#3D63FF', '#0F5F6E', '#0B1830'], claude: ['#FF8A5B', '#D9466F', '#8E3B8C', '#2A1230'],
   calendar: ['#7C5CFF', '#FF7AA8', '#4B7BFF', '#1C1846'], weather: ['#6F8DBA', '#A9BFDC', '#4C6A9A', '#22324F'], music: ['#6A3FD1', '#2A1A6E', '#C27BFF', '#140C30'],
   hotspot: ['#FFB547', '#FF6B3D', '#C9822E', '#2E1E10'], timer: ['#FF5F6D', '#FFC371', '#C2477F', '#2B1426'], slack: ['#4A154B', '#E01E5A', '#36C5F0', '#1A0B1C'],
-  github: ['#2EA043', '#1F6FEB', '#0E7A62', '#0B1A28'], shortcuts: ['#4B5170', '#6B5BFF', '#2E7A8C', '#12131C'] };
+  github: ['#2EA043', '#1F6FEB', '#0E7A62', '#0B1A28'], shortcuts: ['#4B5170', '#6B5BFF', '#2E7A8C', '#12131C'],
+  pet: ['#F0A06B', '#7FB4E6', '#F08DAA', '#2B2036'] };
 const pages = {};
 const A = {};
 let screen, view, nav, lastSig = '', lastIdx = null, wallKey = '';
@@ -442,9 +450,9 @@ setInterval(() => {
 /* Run an agent action. Errors show a toast and reject. */
 function req(action, params = {}, o = {}) {
   return new Promise((resolve, reject) => {
-    if (!ws || ws.readyState !== 1 || S.conn !== 'live') { toast('The laptop isn’t connected'); reject(new Error('offline')); return; }
+    if (!ws || ws.readyState !== 1 || S.conn !== 'live') { if (!o.quiet) toast('The laptop isn’t connected'); reject(new Error('offline')); return; }
     const id = 'w-' + (++rid);
-    const timer = setTimeout(() => { waiting.delete(id); reject(new Error('timeout')); toast('The laptop didn’t answer'); }, o.timeout || 10000);
+    const timer = setTimeout(() => { waiting.delete(id); reject(new Error('timeout')); if (!o.quiet) toast('The laptop didn’t answer'); }, o.timeout || 10000);
     waiting.set(id, { resolve, reject: e => { if (!o.quiet) toast(e.message); reject(e); }, onProg: o.onProg, timer });
     ws.send(JSON.stringify({ t: 'req', id, action, params }));
   });

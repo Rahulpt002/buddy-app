@@ -115,7 +115,10 @@ class AppSettings {
   /// Shortcut tile ids in display order (tiles not listed go last).
   final List<String> tileOrder;
 
-  List<PageId> get visiblePages => pages.where((p) => !hidden.contains(p)).toList();
+  List<PageId> get visiblePages => pages.where((p) => !hidden.contains(p) && skinHasPage(skin, p)).toList();
+
+  /// Pages this theme offers (the desk pet and its Pet tab exist only in Liquid).
+  static bool skinHasPage(SkinId skin, PageId p) => p != PageId.pet || skin == SkinId.liquid;
 
   AppSettings copyWith({
     SkinId? skin,
