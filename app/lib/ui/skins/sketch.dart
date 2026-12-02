@@ -99,6 +99,11 @@ class SketchSkin extends Skin {
             child: Row(
               children: [
                 Expanded(
+                  // Claude Code waiting on you: a sticky note beside the title
+                  child: Row(children: [
+                    // the title keeps its full width; the note takes what's left
+                    Padding(
+                  padding: EdgeInsets.zero,
                   child: Text(
                     title(a.current),
                     maxLines: 1,
@@ -113,6 +118,10 @@ class SketchSkin extends Skin {
                           ],
                         ),
                   ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(child: SkAskBanner(current: a.current, onOpen: a.onSelect)),
+                  ]),
                 ),
                 const SizedBox(width: 12),
                 _island(a),

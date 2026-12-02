@@ -10,6 +10,7 @@ import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import 'cockpit_ask.dart';
 import 'cockpit_pages.dart';
 
 /// Concept 6 — Cockpit: a glass-cockpit multi-function display. Bezel soft-keys along the
@@ -151,8 +152,12 @@ class CockpitSkin extends Skin {
             ],
             if (stat) ...[
               if (pages.isNotEmpty) const SizedBox(width: 4),
-              // The noise-control keys ride in the status block; widen it while they show.
-              Expanded(flex: stat && hpSwitchVisible(ref) ? 27 : 16, child: _Stat(s)),
+              // The noise-control keys and the Claude caution lamp ride in the status block;
+              // widen it while they show.
+              Expanded(
+                flex: 16 + (hpSwitchVisible(ref) ? 11 : 0) + (cockpitAskLit(ref, s.current) ? 9 : 0),
+                child: _Stat(s),
+              ),
             ],
           ]),
         ),
@@ -245,6 +250,8 @@ class _Stat extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(right: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          // master caution: Claude Code is waiting on you
+          CockpitAskLamp(current: s.current, onOpen: s.onSelect),
           const _NoiseKeys(),
           Ticker(
             builder: (context, now) => Text(clock(now, h24: s.settings.clock24),

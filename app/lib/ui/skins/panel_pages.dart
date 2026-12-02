@@ -18,12 +18,14 @@ import '../widgets/art.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import 'panel.dart';
+import '../widgets/ask_themed.dart';
+import 'panel_ask.dart';
 
 /// PanelSkin page layouts (concept panel).
 Widget panelPage(PageId id) => switch (id) {
       PageId.home => const _Home(),
       PageId.system => const _System(),
-      PageId.claude => const _Claude(),
+      PageId.claude => const AskClaudeGate(kit: panelAsk, child: _Claude()),
       PageId.calendar => const _Calendar(),
       PageId.weather => const _Weather(),
       PageId.music => const _Music(),

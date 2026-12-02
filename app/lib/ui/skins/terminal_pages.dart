@@ -19,7 +19,9 @@ import '../pages/kit.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import 'mcbt_ask_kit.dart' show AskList, askWaiting;
 import 'terminal.dart';
+import 'terminal_ask.dart';
 
 const _bg = TerminalSkin.bg;
 const _bg2 = TerminalSkin.bg2;
@@ -162,7 +164,8 @@ class _CursorState extends State<_Cursor> with SingleTickerProviderStateMixin {
 /// `~ $ cmd█` prompt line with optional right-hand controls and the noise-control cells at
 /// the far right, then the page body. The prompt row and the 8 px gap under it form one
 /// 30.75 px strip so the noise cells' tap targets can reach into the gap.
-Widget _page(String cmd, Widget body, {Widget? right}) => Column(
+/// [ask]: show the prompt-line alert while Claude Code waits on you (not on the Claude page).
+Widget _page(String cmd, Widget body, {Widget? right, bool ask = true}) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
   children: [
     SizedBox(
@@ -175,8 +178,10 @@ Widget _page(String cmd, Widget body, {Widget? right}) => Column(
               height: 22.75,
               child: Row(
                 children: [
-                  Flexible(child: _ln([_s('~', _gr, true), _s(' '), _s(r'$', _bl), _s(' $cmd', _dim)])),
+                  // flex 4: the command keeps its width beside the Claude alert (flex 8)
+                  Flexible(flex: 4, child: _ln([_s('~', _gr, true), _s(' '), _s(r'$', _bl), _s(' $cmd', _dim)])),
                   const _Cursor(),
+                  if (ask) const TerminalAskPrompt(),
                   const Spacer(),
                   ?right,
                 ],
@@ -1188,14 +1193,9 @@ class _Claude extends ConsumerWidget {
         final five = limitPct(c.fiveHour, now), week = limitPct(c.sevenDay, now);
         final peak = maxOf(c.days.map((d) => d.tokens));
         final indent = EdgeInsets.only(left: 7 * _cw());
-        return _page(
-          'ccusage --live',
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _pane(
+        Widget limits({int n = 1}) => _pane(
                 'limits',
-                n: 1,
+                n: n,
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1211,7 +1211,38 @@ class _Claude extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              );
+        // Claude Code waiting on you: an approvals pane takes the window, limits beside it
+        final asks = askWaiting(ref);
+        if (asks.isNotEmpty) {
+          return _page(
+            'claude --approvals',
+            ask: false,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 160,
+                  child: _pane(
+                    'approvals',
+                    n: 1,
+                    tr: '${asks.length} waiting · desk works too',
+                    AskList(look: terminalAskLook, spacing: 8),
+                  ),
+                ),
+                const SizedBox(width: _colGap),
+                Expanded(flex: 100, child: Column(children: [limits(n: 2)])),
+              ],
+            ),
+          );
+        }
+        return _page(
+          'ccusage --live',
+          ask: false,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              limits(),
               const SizedBox(height: _rowGap),
               Expanded(
                 child: Row(

@@ -19,6 +19,8 @@ import '../widgets/aurora.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import 'slate.dart';
+import '../widgets/ask_themed.dart';
+import 'slate_ask.dart';
 
 const _t = SlateSkin.t;
 const _gap = 10.0;
@@ -28,7 +30,7 @@ const _white = Color(0xFFF1F3F5);
 Widget slatePage(PageId id) => switch (id) {
   PageId.home => const _Home(),
   PageId.system => const _System(),
-  PageId.claude => const _Claude(),
+  PageId.claude => const AskClaudeGate(kit: slateAsk, child: _Claude()),
   PageId.calendar => const _Calendar(),
   PageId.weather => const _Weather(),
   PageId.music => const _Music(),

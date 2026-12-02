@@ -14,6 +14,8 @@ import '../skin.dart';
 import 'glow_pages.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import '../widgets/ask_themed.dart';
+import 'glow_ask.dart';
 
 /// Concept 2 — Glow: one giant serif number per page, a soft hue that carries meaning,
 /// no boxes. Text navigation along the bottom.
@@ -200,6 +202,8 @@ class _GlowShell extends ConsumerWidget {
                 ]),
               ),
             ),
+            AskBannerSlot(kit: glowAsk, current: a.current, onOpen: a.onSelect, inline: true,
+                padding: const EdgeInsets.only(left: 12)),
             const _NoiseSwitch(),
             const SizedBox(width: 16),
             skin._status(a),

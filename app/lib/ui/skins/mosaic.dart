@@ -7,6 +7,7 @@ import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import 'mosaic_ask.dart';
 import 'mosaic_pages.dart';
 
 /// Concept 5 — Mosaic: every page owns a colour. Solid tiles on true black, condensed
@@ -126,6 +127,8 @@ class _Rail extends StatelessWidget {
             ),
           ),
         ),
+        // Claude Code waiting on you: an orange tile above the noise control
+        MosaicAskTile(current: a.current, onOpen: a.onSelect),
         _NoiseTiles(a.current),
         Press(
           onTap: a.onStatusTap,

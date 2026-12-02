@@ -13,6 +13,8 @@ import '../skin.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
 import 'ink_pages.dart';
+import '../widgets/ask_themed.dart';
+import 'ink_ask.dart';
 
 /// Concept 4 — Ink: an e-paper display. Black ink on grey paper, no colour at all; dot,
 /// hatch and checker patterns carry the data. An e-reader text menu on the left. Nothing
@@ -175,6 +177,8 @@ class _InkShellState extends State<_InkShell> {
                     ),
                   ),
                 ),
+                AskBannerSlot(kit: inkAsk, current: a.current, onOpen: a.onSelect, inline: true,
+                    padding: const EdgeInsets.only(top: 4, bottom: 4)),
                 const _NoiseSwitch(),
                 _status(a),
               ],

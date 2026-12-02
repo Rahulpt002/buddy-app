@@ -14,6 +14,8 @@ import '../pages/kit.dart';
 import '../widgets/anim.dart';
 import '../widgets/common.dart';
 import 'blueprint.dart';
+import 'blueprint_ask.dart' show BlueprintApprovals;
+import 'mcbt_ask_kit.dart' show askWaiting;
 
 const _bp = BlueprintSkin.bp;
 const _ln = BlueprintSkin.ln;
@@ -1211,6 +1213,17 @@ class _Claude extends ConsumerWidget {
           const SizedBox(height: 6),
           _note(_lower(note)),
         ]);
+        // Claude Code waiting on you: the Approvals take the sheet, beside the 5-hour limit
+        if (askWaiting(ref).isNotEmpty) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Expanded(flex: 2, child: BlueprintApprovals()),
+              const SizedBox(width: _colGap),
+              Expanded(child: limit('5-hour limit', c.fiveHour, five, resetsIn(c.fiveHour, now))),
+            ],
+          );
+        }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

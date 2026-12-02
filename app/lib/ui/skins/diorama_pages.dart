@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/scheduler.dart' as sch;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show InputDecoration, SelectableText, TextField;
 
+import '../../core/claude_ask.dart';
 import '../../core/conn/controller.dart';
 import '../../core/pages.dart';
 import '../../core/settings.dart';
@@ -18,12 +20,15 @@ import '../pages/kit.dart';
 import '../widgets/bar_tip.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import 'ask_styled.dart';
 import 'diorama.dart';
+
+part 'diorama_ask.dart';
 
 Widget dioramaPage(PageId id) => switch (id) {
       PageId.home => const _Home(),
       PageId.system => const _System(),
-      PageId.claude => const _Claude(),
+      PageId.claude => const _ClaudeOrAsk(), // the Approvals card while Claude Code waits
       PageId.calendar => const _Calendar(),
       PageId.weather => const _Weather(),
       PageId.music => const _Music(),

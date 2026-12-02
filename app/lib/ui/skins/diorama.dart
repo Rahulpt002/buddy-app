@@ -303,7 +303,16 @@ class _DioShell extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 9, 16, 2),
       child: Row(children: [
         Text(dioTitle(a.current), style: d.t(19, w: FontWeight.w600, h: 1.3)),
-        const Spacer(),
+        // Claude Code waiting on you: a coral keycap in the bar's free space
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 10, 3),
+              child: DioAskBanner(current: a.current, onOpen: a.onSelect),
+            ),
+          ),
+        ),
         Press(
           onTap: () {
             ref.read(dioramaModeProvider.notifier).cycle();

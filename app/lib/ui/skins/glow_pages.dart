@@ -20,12 +20,14 @@ import '../widgets/art.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import 'glow.dart';
+import '../widgets/ask_themed.dart';
+import 'glow_ask.dart';
 
 /// GlowSkin page layouts (concept glow).
 Widget glowPage(PageId id) => switch (id) {
   PageId.home => const _Home(),
   PageId.system => const _System(),
-  PageId.claude => const _Claude(),
+  PageId.claude => const AskClaudeGate(kit: glowAsk, child: _Claude()),
   PageId.calendar => const _Calendar(),
   PageId.weather => const _Weather(),
   PageId.music => const _Music(),

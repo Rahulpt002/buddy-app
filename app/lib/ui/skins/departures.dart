@@ -140,7 +140,8 @@ class _Shell extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(children: [
             DepFlaps(_navLabel(a.current), 10, size: FlapSize.med, color: y, mount: false),
-            const Spacer(),
+            // Claude Code waiting on you: a flashing board row in the free space (never over the board)
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: DepAskBanner(current: a.current, onOpen: a.onSelect))),
             if (a.current == PageId.system) ...[
               DepBtn(label: 'Laptop', pressed: tab == 0, onTap: () => ref.read(systemTabProvider.notifier).set(0)),
               const SizedBox(width: 6),

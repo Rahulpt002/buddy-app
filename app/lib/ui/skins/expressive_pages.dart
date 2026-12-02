@@ -5,7 +5,9 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart' as sch;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show InputDecoration, SelectableText, TextField;
 
+import '../../core/claude_ask.dart';
 import '../../core/conn/controller.dart';
 import '../../core/pages.dart';
 import '../../core/settings.dart';
@@ -16,7 +18,10 @@ import '../widgets/bar_tip.dart';
 import '../widgets/anim.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import 'ask_styled.dart';
 import 'expressive.dart';
+
+part 'expressive_ask.dart';
 
 const _gap = 10.0;
 const _clear = Color(0x00000000);
@@ -24,7 +29,7 @@ const _clear = Color(0x00000000);
 Widget expressivePage(PageId id) => switch (id) {
   PageId.home => const _Home(),
   PageId.system => const _System(),
-  PageId.claude => const _Claude(),
+  PageId.claude => const _ClaudeOrAsk(), // the Approvals card while Claude Code waits
   PageId.calendar => const _Calendar(),
   PageId.weather => const _Weather(),
   PageId.music => const _Music(),

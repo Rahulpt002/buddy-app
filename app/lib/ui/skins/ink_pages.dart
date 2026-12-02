@@ -19,6 +19,8 @@ import '../widgets/bar_tip.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import 'ink.dart';
+import '../widgets/ask_themed.dart';
+import 'ink_ask.dart';
 
 const _paper = InkSkin.paper;
 const _ink = InkSkin.ink;
@@ -30,7 +32,7 @@ const _tab = [ui.FontFeature.tabularFigures()];
 Widget inkPage(PageId id) => switch (id) {
   PageId.home => const _Home(),
   PageId.system => const _System(),
-  PageId.claude => const _Claude(),
+  PageId.claude => const AskClaudeGate(kit: inkAsk, child: _Claude()),
   PageId.calendar => const _Calendar(),
   PageId.weather => const _Weather(),
   PageId.music => const _Music(),

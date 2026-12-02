@@ -325,7 +325,12 @@ class _AppBar extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_titles[a.current]!, style: xt(22, w: 500, opsz: 28, h: 1.2)),
+                    // Claude Code waiting on you: a chip beside the title (the bar keeps its height)
+                    Row(children: [
+                      Text(_titles[a.current]!, style: xt(22, w: 500, opsz: 28, h: 1.2)),
+                      const SizedBox(width: 12),
+                      Flexible(child: XAskBanner(current: a.current, onOpen: a.onSelect)),
+                    ]),
                     Text(
                       sub,
                       maxLines: 1,

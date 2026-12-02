@@ -9,6 +9,7 @@ import '../icons.dart';
 import '../skin.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import 'blueprint_ask.dart';
 import 'blueprint_pages.dart';
 
 /// Concept 7 — Blueprint: every page is a drawing sheet. Graph-paper blue, white line
@@ -308,6 +309,11 @@ class _TitleBlock extends StatelessWidget {
               ),
             ),
           ),
+          // Claude Code waiting on you: a revision-cloud note above the date
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: BlueprintAskNote(current: a.current, onOpen: a.onSelect),
+          ),
           Container(
             padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
             decoration: const BoxDecoration(border: rule),
@@ -403,6 +409,7 @@ class _TitleStrip extends StatelessWidget {
                 ),
               ),
             ),
+          BlueprintAskNote(current: a.current, onOpen: a.onSelect, compact: true),
           _NoiseBalloons(
             frame: (row) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 3),

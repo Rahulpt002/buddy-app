@@ -10,6 +10,8 @@ import '../skin.dart';
 import 'panel_pages.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import '../widgets/ask_themed.dart';
+import 'panel_ask.dart';
 
 /// Concept 3 — Panel: the phone as bench hardware. Aluminium face, recessed LCD
 /// windows, physical keys with LED indicators.
@@ -132,7 +134,7 @@ class PanelSkin extends Skin {
                 _stat(a),
               ]),
             ),
-            Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: a.child)),
+            Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: AskBannerColumn(kit: panelAsk, current: a.current, onOpen: a.onSelect, shrink: true, child: a.child))),
           ]),
         ]),
       );

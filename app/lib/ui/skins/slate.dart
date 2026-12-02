@@ -7,6 +7,8 @@ import '../skin.dart';
 import 'slate_pages.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
+import '../widgets/ask_themed.dart';
+import 'slate_ask.dart';
 
 /// Concept 1 — Slate: the reference UI, tightened. Icon rail (or bottom bar), cards.
 class SlateSkin extends Skin {
@@ -132,11 +134,11 @@ class SlateSkin extends Skin {
             ),
           ]),
         ),
-        Expanded(child: Padding(padding: const EdgeInsets.all(12), child: a.child)),
+        Expanded(child: Padding(padding: const EdgeInsets.all(12), child: AskBannerColumn(kit: slateAsk, current: a.current, onOpen: a.onSelect, child: a.child))),
       ]);
 
   Widget _bottom(ShellArgs a) => Column(children: [
-        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 10), child: a.child)),
+        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 10), child: AskBannerColumn(kit: slateAsk, current: a.current, onOpen: a.onSelect, child: a.child))),
         Container(
           height: 56,
           decoration: BoxDecoration(color: railBg, border: Border(top: BorderSide(color: t.line))),

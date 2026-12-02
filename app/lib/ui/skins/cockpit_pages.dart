@@ -15,6 +15,8 @@ import '../skin.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import 'cockpit.dart';
+import 'cockpit_ask.dart' show cockpitAskLook;
+import 'mcbt_ask_kit.dart' show AskList, askWaiting;
 
 const _w = CockpitSkin.w;
 const _gy = CockpitSkin.gy;
@@ -1028,6 +1030,26 @@ class _Claude extends ConsumerWidget {
               ? [('Window has reset', null)]
               : [('Reset ', null), ('${weekday3(r7)} ${clockFull(r7, h24: h24)}'.toUpperCase(), weekCol)];
       final peak = maxOf(c.days.map((d) => d.tokens));
+      // Claude Code waiting on you: the Approvals take the page, beside the 5-hour dial
+      final asks = askWaiting(ref);
+      if (asks.isNotEmpty) {
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            flex: 200,
+            child: _fr(
+              [_tg('Approvals '), _tb('${asks.length}', _m)],
+              right: Container(
+                color: CockpitSkin.plate,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: _cap('Desk answers work too'),
+              ),
+              Padding(padding: const EdgeInsets.only(top: 4), child: AskList(look: cockpitAskLook, spacing: 8)),
+            ),
+          ),
+          const SizedBox(width: _gap),
+          Expanded(flex: 115, child: Column(children: [limit(c.fiveHour, five, '5-HOUR', fiveCap)])),
+        ]);
+      }
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           flex: 200,

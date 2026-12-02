@@ -15,7 +15,9 @@ import '../widgets/art.dart';
 import '../widgets/aurora.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import 'mcbt_ask_kit.dart' show askWaiting;
 import 'mosaic.dart';
+import 'mosaic_ask.dart' show MosaicApprovals;
 
 const _t = MosaicSkin.t;
 const _dark = MosaicSkin.dark;
@@ -1184,13 +1186,7 @@ class _Claude extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [_big(v, 30, p.fg), const SizedBox(height: 2), _mu(key, p, size: 11)],
         );
-        return _grid([1.1, 1.1, 1, 1], [1, 1], [
-          _G(
-            0,
-            0,
-            cs: 2,
-            rs: 2,
-            _tileW(
+        final fiveTile = _tileW(
               k,
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1219,8 +1215,16 @@ class _Claude extends ConsumerWidget {
                         ),
                 ],
               ),
-            ),
-          ),
+            );
+        // Claude Code waiting on you: the Approvals take the page, beside the 5-hour tile
+        if (askWaiting(ref).isNotEmpty) {
+          return _grid([1.1, 1.1, 1, 1], [1, 1], [
+            const _G(0, 0, cs: 2, rs: 2, MosaicApprovals()),
+            _G(2, 0, cs: 2, rs: 2, fiveTile),
+          ]);
+        }
+        return _grid([1.1, 1.1, 1, 1], [1, 1], [
+          _G(0, 0, cs: 2, rs: 2, fiveTile),
           _G(
             2,
             0,
