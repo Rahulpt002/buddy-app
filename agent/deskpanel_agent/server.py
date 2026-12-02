@@ -67,6 +67,38 @@ def create_web_app(hub: Hub, ident: Identity, port: int, web_dir: Path = WEB_DIR
             return PlainTextResponse("Open this page at http://127.0.0.1:%d/" % port, status_code=421)
         return await call_next(request)
 
+    # Claude Code's hook (claude_hook.py): permission prompts and questions for the phone. Its own
+    # secret token; browsers can't use it (no token, and a page's Origin is refused).
+    def _hook_ok(request: Request) -> object | None:
+        ask = getattr(hub, "claude_ask", None)
+        if ask is None or request.headers.get("origin") or not ask.check(request.headers.get("x-deskpanel-hook")):
+            return None
+        return ask
+
+    @app.post("/hook/ask")
+    async def hook_ask(request: Request) -> Response:
+        ask = _hook_ok(request)
+        if ask is None:
+            return PlainTextResponse("forbidden", status_code=403)
+        try:
+            payload = await request.json()
+        except ValueError:
+            return PlainTextResponse("bad json", status_code=400)
+        decision = await ask.ask(payload if isinstance(payload, dict) else {}, gone=request.is_disconnected)
+        return Response(dumps({"decision": decision} if decision else {}), media_type="application/json")
+
+    @app.post("/hook/clear")
+    async def hook_clear(request: Request) -> Response:
+        ask = _hook_ok(request)
+        if ask is None:
+            return PlainTextResponse("forbidden", status_code=403)
+        try:
+            payload = await request.json()
+        except ValueError:
+            payload = {}
+        ask.clear(payload if isinstance(payload, dict) else {})
+        return Response("{}", media_type="application/json")
+
     @app.get("/{name:path}")
     async def page(name: str) -> Response:
         name = name or "index.html"

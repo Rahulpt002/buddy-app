@@ -84,6 +84,15 @@ Map<String, Json> loadFixtures() {
       if (File('${dir.path}/$t.json').existsSync()) t: jsonDecode(File('${dir.path}/$t.json').readAsStringSync()) as Json,
   };
   rebaseFixtures(data, meta['generated_at'] as int, DateTime.now());
+  // Claude Code prompts waiting (the banner and the Approvals) only when asked for: ASK=1
+  if (Platform.environment['ASK'] == null) data.remove('claude.ask');
+  // ASK=question / ASK=permission: only that kind of card
+  final askKind = Platform.environment['ASK'];
+  if ((askKind == 'question' || askKind == 'permission') && data['claude.ask'] != null) {
+    data['claude.ask']!['items'] = [
+      for (final i in (data['claude.ask']!['items'] as List)) if ((i as Json)['kind'] == askKind) i,
+    ];
+  }
   return data;
 }
 

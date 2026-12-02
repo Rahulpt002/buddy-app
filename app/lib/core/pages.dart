@@ -25,6 +25,7 @@ enum PageId {
 /// Always subscribed so Home stays current. github is included because some themes' Home
 /// pages use it (Diorama's plant); slack because a new message opens the Slack page from
 /// anywhere. Both are cheap (GitHub is cached for 15 min; Slack only sends on new messages).
-const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones', 'pet'};
+/// claude.ask: Claude Code waiting on you shows a banner on every page.
+const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones', 'pet', 'claude.ask'};
 
 Set<String> topicsFor(PageId p) => {...homeTopics, ...p.topics};

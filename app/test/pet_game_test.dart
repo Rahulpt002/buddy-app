@@ -80,6 +80,7 @@ Map<String, Json> _fixtures() {
   };
   rebaseFixtures(data, (jsonDecode(File('$dir/_meta.json').readAsStringSync()) as Json)['generated_at'] as int,
       DateTime.now());
+  data.remove('claude.ask'); // the cat's tests: no Claude prompts in the top bar
   return data;
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../conn/controller.dart';
@@ -20,7 +21,7 @@ class DemoSource {
 
   static const _topics = [
     'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github',
-    'shortcuts', 'calendar', 'headphones', 'pet',
+    'shortcuts', 'calendar', 'headphones', 'pet', 'claude.ask',
   ];
 
   int? _generatedAt;
@@ -35,6 +36,7 @@ class DemoSource {
       } catch (_) {}
     }
     _rebase();
+    _askSeed();
     _data.forEach(store.ingest);
     _beat();
     _t = Timer.periodic(const Duration(seconds: 1), (_) => _step());
@@ -50,6 +52,64 @@ class DemoSource {
         : {'status': 'ok', 'live': false, 'conf': 0.0, 'level': 0.0});
   }
 
+  // ---------------------------------------------------------------- Claude Code asks
+  // A stand-in for the laptop's Claude Code hook: one permission prompt and one question,
+  // kept from running out while nobody answers; answering removes them.
+
+  /// Tests: the demo's prompts without loading the asset bundle.
+  @visibleForTesting
+  void debugSeedAsks() {
+    _askSeed();
+    store.ingest('claude.ask', _data['claude.ask']!);
+  }
+
+  void _askSeed() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final items = ((_data['claude.ask']?['items'] as List?) ?? const []).cast<Json>();
+    if (items.isNotEmpty) return; // the fixture's own
+    _data['claude.ask'] = {
+      'status': 'ok',
+      'items': [
+        {'id': 'demo-perm', 'kind': 'permission', 'session': 'demo', 'project': 'buddy app', 'tool': 'Bash',
+          'title': 'Run a command', 'summary': 'flutter test test/pet_test.dart',
+          'detail': 'Run the pet tests', 'created_at': now, 'expires_at': now + 110000},
+        {'id': 'demo-question', 'kind': 'question', 'session': 'demo', 'project': 'buddy app',
+          'tool': 'AskUserQuestion', 'title': 'Claude has a question', 'created_at': now, 'expires_at': now + 110000,
+          'questions': [
+            {'question': 'Which layout should the Shop use?', 'header': 'Layout', 'multiSelect': false, 'options': [
+              {'label': 'Grid', 'description': 'Tiles in rows, scrolling down'},
+              {'label': 'Carousel', 'description': 'One row that scrolls sideways'},
+            ]},
+          ]},
+      ],
+    };
+  }
+
+  void _askKeepAlive() {
+    final a = _data['claude.ask'];
+    final items = ((a?['items'] as List?) ?? const []).cast<Json>();
+    if (items.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final i in items) {
+      if (((i['expires_at'] as num?) ?? 0) - now < 30000) {
+        i['created_at'] = now;
+        i['expires_at'] = now + 110000;
+      }
+    }
+    store.ingest('claude.ask', a!);
+  }
+
+  ActionResult _askAnswer(Map<String, dynamic> params) {
+    final a = _data['claude.ask'];
+    final items = ((a?['items'] as List?) ?? const []).cast<Json>();
+    final n = items.length;
+    items.removeWhere((i) => i['id'] == params['id']);
+    if (items.length == n) return const ActionResult(false, code: 'bad_request', message: 'Already answered');
+    a!['items'] = items;
+    store.ingest('claude.ask', a);
+    return const ActionResult(true);
+  }
+
   void stop() => _t?.cancel();
 
   void _rebase() => rebaseFixtures(_data, _generatedAt, DateTime.now());
@@ -60,6 +120,7 @@ class DemoSource {
   void _step() {
     _tick++;
     _beat();
+    if (_tick % 5 == 0) _askKeepAlive();
     final s = _data['system'];
     if (s != null) {
       final cpu = s['cpu'] as Json, gpu = s['gpu'] as Json, h = s['history'] as Json;
@@ -114,6 +175,8 @@ class DemoSource {
           ..['position_at'] = now;
         store.ingest('media', m);
         _beat();
+      case 'claude.answer':
+        return _askAnswer(params);
       case final a when a.startsWith('pet.'):
         try {
           return ActionResult(true, result: _pet(action, params, now));
@@ -693,6 +756,7 @@ const _timeKeys = {
   'last_seen', 'updated', 'down_since', 'session_expires', // hotspot
   'happy_until', 'last_touch', 'beg_since', // pet
   'anchor_ms', // media.beat
+  'created_at', 'expires_at', // claude.ask
 };
 
 /// Fixtures were captured at [generatedAt]; shift every epoch-ms timestamp so the data

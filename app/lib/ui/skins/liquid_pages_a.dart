@@ -12,6 +12,7 @@ import '../icons.dart';
 import '../pages/kit.dart';
 import '../widgets/bar_tip.dart';
 import '../widgets/common.dart';
+import 'liquid_claude_ask.dart' show LqApprovals, askItems;
 import 'liquid_kit.dart';
 
 const _gap = 12.0;
@@ -286,7 +287,9 @@ class LqClaudePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = topicData<ClaudeData>(ref, 'claude');
     final h24 = ref.watch(settingsProvider.select((s) => s.clock24));
-    if (c == null) return _note('Waiting for Claude data…');
+    // Claude Code waiting on you: the Approvals take the page, beside the 5-hour ring
+    final asking = askItems(ref).isNotEmpty;
+    if (c == null) return asking ? const LqApprovals() : _note('Waiting for Claude data…');
     return Ticker(
       builder: (context, now) {
         final five = limitPct(c.fiveHour, now), week = limitPct(c.sevenDay, now);
@@ -400,6 +403,13 @@ class LqClaudePage extends ConsumerWidget {
           ]),
         );
 
+        if (asking) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Expanded(flex: 204, child: LqApprovals()),
+            const SizedBox(width: _gap),
+            Expanded(flex: 115, child: fiveCard),
+          ]);
+        }
         return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(flex: 115, child: fiveCard),
           const SizedBox(width: _gap),

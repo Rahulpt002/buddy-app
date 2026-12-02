@@ -14,6 +14,7 @@ import '../widgets/aurora.dart' show ArtPalette;
 import '../widgets/common.dart';
 import '../pet/pet_layer.dart';
 import '../pet/pet_ledges.dart';
+import 'liquid_claude_ask.dart' show LqAskBanner, askItems;
 import 'liquid_kit.dart';
 import 'liquid_pages.dart';
 import 'liquid_pet.dart' show LqCoinPill, LqPetSections;
@@ -186,6 +187,9 @@ class _TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ok = connSummary(a.conn).ok;
+    // Claude Code waiting on you: the banner takes the subtitle's place (it never covers cards)
+    final asking = askItems(ref).isNotEmpty && a.current != PageId.claude;
+    final banner = LqAskBanner(current: a.current, onOpen: a.onSelect);
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 10, 14, 6),
       child: Ticker(
@@ -197,8 +201,15 @@ class _TopBar extends ConsumerWidget {
                     Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
                     const SizedBox(width: 14),
                     const PetAvoid(child: LqPetSections()),
+                    if (asking) ...[const SizedBox(width: 10), Flexible(child: banner)],
                   ])
-                : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                : asking
+                    ? Row(children: [
+                        Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
+                        const SizedBox(width: 12),
+                        Flexible(child: banner),
+                      ])
+                    : Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                     Text(LiquidSkin.title(a.current), style: lqT(26, w: FontWeight.w700, ls: -.02)),
                     const SizedBox(width: 10),
                     Flexible(

@@ -4,8 +4,8 @@
   "name": "Roof phone",
   "model": "samsung SM-M526B \u00b7 Android 14",
   "online": true,
-  "last_seen": 1796126075540,
-  "updated": 1796126067540,
+  "last_seen": 1796199420123,
+  "updated": 1796199412123,
   "internet": true,
   "down_since": null,
   "net_type": "5G NSA",
@@ -45,53 +45,53 @@
   "boot_reason": "watchdog",
   "events": [
     {
-      "ts": 1796125847540,
+      "ts": 1796199192123,
       "kind": "connectivity",
       "severity": "info",
       "message": "Internet back after 42 s"
     },
     {
-      "ts": 1796125787540,
+      "ts": 1796199132123,
       "kind": "watchdog_action",
       "severity": "warning",
       "message": "Watchdog: mobile data cycled, internet recovered"
     },
     {
-      "ts": 1796123807540,
+      "ts": 1796197152123,
       "kind": "cell_change",
       "severity": "info",
       "message": "Serving cell changed: PCI 211 to 87 (B40)"
     },
     {
-      "ts": 1796120387540,
+      "ts": 1796193732123,
       "kind": "temp_normal",
       "severity": "info",
       "message": "Battery back to 36 \u00b0C"
     },
     {
-      "ts": 1796118287540,
+      "ts": 1796191632123,
       "kind": "temp_warning",
       "severity": "warning",
       "message": "Battery at 41 \u00b0C"
     },
     {
-      "ts": 1796108087540,
+      "ts": 1796181432123,
       "kind": "charging_resumed",
       "severity": "info",
       "message": "Charging resumed (below 75%)"
     },
     {
-      "ts": 1796082887540,
+      "ts": 1796156232123,
       "kind": "boot",
       "severity": "info",
       "message": "Phone booted (boot #214, reason: watchdog)"
     },
     {
-      "ts": 1796039687540,
+      "ts": 1796113032123,
       "kind": "agent_start",
       "severity": "info",
       "message": "Agent started after boot"
     }
   ],
-  "session_expires": 1797940487540
+  "session_expires": 1798013832123
 }

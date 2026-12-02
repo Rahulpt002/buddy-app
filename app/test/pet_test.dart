@@ -61,6 +61,7 @@ void main() {
     };
     rebaseFixtures(data, (jsonDecode(File('$dir/_meta.json').readAsStringSync()) as Json)['generated_at'] as int,
         DateTime.now());
+    data.remove('claude.ask'); // the cat's tests: no Claude prompts in the top bar
     data['pet']!['mood'] = 'playful';
     SharedPreferences.setMockInitialValues({
       'settings.v1': jsonEncode(const AppSettings(skin: SkinId.liquid, idleDimMin: 0, saverMin: 0).toJson()),
@@ -131,6 +132,7 @@ void main() {
     };
     rebaseFixtures(data, (jsonDecode(File('$dir/_meta.json').readAsStringSync()) as Json)['generated_at'] as int,
         DateTime.now());
+    data.remove('claude.ask'); // the cat's tests: no Claude prompts in the top bar
     // a calm cat: no mood change, gift or food to interrupt the climb below
     final pet = data.remove('pet')!
       ..['bowl'] = null

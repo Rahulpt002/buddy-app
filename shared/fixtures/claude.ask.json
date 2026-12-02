@@ -1,0 +1,44 @@
+{
+  "status": "ok",
+  "items": [
+    {
+      "id": "mock1",
+      "kind": "permission",
+      "session": "s1",
+      "project": "buddy app",
+      "tool": "Bash",
+      "title": "Run a command",
+      "summary": "flutter test",
+      "detail": "Run the app tests",
+      "created_at": 1796199432118,
+      "expires_at": 1796199542118
+    },
+    {
+      "id": "mock2",
+      "kind": "question",
+      "session": "s1",
+      "project": "buddy app",
+      "tool": "AskUserQuestion",
+      "title": "Claude has a question",
+      "created_at": 1796199432118,
+      "expires_at": 1796199542118,
+      "questions": [
+        {
+          "question": "Which layout should the shop use?",
+          "header": "Layout",
+          "multiSelect": false,
+          "options": [
+            {
+              "label": "Grid",
+              "description": "Tiles in rows"
+            },
+            {
+              "label": "List",
+              "description": "One per line"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

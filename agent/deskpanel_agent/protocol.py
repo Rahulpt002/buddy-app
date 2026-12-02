@@ -20,6 +20,7 @@ TOPICS = (
     "headphones",
     "pet",
     "media.beat",
+    "claude.ask",
 )
 
 ACTIONS = (
@@ -52,6 +53,7 @@ ACTIONS = (
     "pet.game.start",
     "pet.game.finish",
     "pet.debug",
+    "claude.answer",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -481,6 +483,37 @@ class MediaBeat(TopicData):
     why: str | None = None
 
 
+class AskOption(M):
+    label: str
+    description: str = ""
+
+
+class AskQuestion(M):
+    question: str
+    header: str = ""
+    multiSelect: bool = False  # noqa: N815 - Claude Code's own field name
+    options: list[AskOption] = Field(default_factory=list)
+
+
+class AskItem(M):
+    id: str
+    kind: Literal["permission", "question"]
+    session: str = ""
+    project: str = ""
+    tool: str = ""
+    title: str = ""
+    summary: str = ""
+    detail: str = ""
+    questions: list[AskQuestion] = Field(default_factory=list)
+    created_at: int = 0
+    expires_at: int = 0
+
+
+class ClaudeAskData(TopicData):
+    """Claude Code permission prompts / questions waiting for an answer (newest last)."""
+    items: list[AskItem] = Field(default_factory=list)
+
+
 # ------------------------------------------------------------------ pet
 
 PetMood = Literal["happy", "playful", "content", "hungry", "sleepy", "sad", "angry"]
@@ -624,4 +657,5 @@ TOPIC_MODELS: dict[str, type[M]] = {
     "calendar": CalendarData,
     "pet": PetData,
     "media.beat": MediaBeat,
+    "claude.ask": ClaudeAskData,
 }

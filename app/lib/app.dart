@@ -75,6 +75,7 @@ class _DeskPanelHomeState extends ConsumerState<DeskPanelHome> {
     super.initState();
     ref.listenManual(topicStoreProvider.select((m) => m['slack']?.data), (_, d) => _onSlack(d),
         fireImmediately: true);
+    ref.listenManual(topicStoreProvider.select((m) => m['claude.ask']), (_, e) => _onAsk(e), fireImmediately: true);
     // Burn-in: while nobody touches the screen, cycle through the visible pages.
     _rotate = Timer.periodic(const Duration(seconds: 30), (_) {
       final s = ref.read(settingsProvider);
@@ -134,6 +135,19 @@ class _DeskPanelHomeState extends ConsumerState<DeskPanelHome> {
     if (overlayScreens.value > 0) return; // don't pull you out of Settings
     _slackHoldSince = DateTime.now();
     if (_page != PageId.slack) _go(PageId.slack);
+  }
+
+  /// Claude Code is waiting on you: a prompt or question we haven't seen yet wakes the screen
+  /// (the banner on every page says what it is). Copies from the offline cache never do.
+  final _askSeen = <String>{};
+  void _onAsk(TopicEntry? e) {
+    final d = e?.data;
+    if (d is! ClaudeAskData || e!.fromCache) return;
+    final fresh = d.items.where((i) => _askSeen.add(i.id)).toList();
+    _askSeen.removeWhere((id) => !d.items.any((i) => i.id == id));
+    if (fresh.isEmpty || !mounted || ref.read(settingsProvider).demo) return;
+    // after this frame: it can arrive while the screen is being built (the first data at launch)
+    WidgetsBinding.instance.addPostFrameCallback((_) => screenWake.value++);
   }
 
   @override

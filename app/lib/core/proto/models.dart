@@ -871,6 +871,69 @@ class PetData implements TopicData {
   bool has(String unlock) => unlocked.contains(unlock);
 }
 
+// ----------------------------------------------------------------- claude.ask
+
+/// One option of a Claude Code question (AskUserQuestion).
+class ClaudeAskOption {
+  ClaudeAskOption(Json j)
+      : label = (j['label'] as String?) ?? '',
+        description = (j['description'] as String?) ?? '';
+  final String label, description;
+}
+
+class ClaudeAskQuestion {
+  ClaudeAskQuestion(Json j)
+      : question = (j['question'] as String?) ?? '',
+        header = (j['header'] as String?) ?? '',
+        multiSelect = (j['multiSelect'] as bool?) ?? false,
+        options = [for (final o in (j['options'] as List?) ?? const []) if (o is Map) ClaudeAskOption(o.cast<String, dynamic>())];
+  final String question, header;
+  final bool multiSelect;
+  final List<ClaudeAskOption> options;
+}
+
+/// Something Claude Code is waiting on: a permission prompt or a question. The laptop holds it
+/// until the phone (or the desk) answers, or it expires.
+class ClaudeAskItem {
+  ClaudeAskItem(Json j)
+      : id = (j['id'] as String?) ?? '',
+        kind = (j['kind'] as String?) == 'question' ? 'question' : 'permission',
+        session = (j['session'] as String?) ?? '',
+        project = (j['project'] as String?) ?? '',
+        tool = (j['tool'] as String?) ?? '',
+        title = (j['title'] as String?) ?? '',
+        summary = (j['summary'] as String?) ?? '',
+        detail = (j['detail'] as String?) ?? '',
+        createdAt = DateTime.fromMillisecondsSinceEpoch(_i(j['created_at']) ?? 0),
+        expiresAt = DateTime.fromMillisecondsSinceEpoch(_i(j['expires_at']) ?? 0),
+        questions = [
+          for (final q in (j['questions'] as List?) ?? const []) if (q is Map) ClaudeAskQuestion(q.cast<String, dynamic>())
+        ];
+
+  /// 'permission' | 'question'.
+  final String id, kind, session, project, tool, title, summary, detail;
+  final DateTime createdAt, expiresAt;
+  final List<ClaudeAskQuestion> questions;
+
+  bool get isQuestion => kind == 'question';
+}
+
+class ClaudeAskData implements TopicData {
+  ClaudeAskData(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        items = [
+          for (final i in (j['items'] as List?) ?? const []) if (i is Map) ClaudeAskItem(i.cast<String, dynamic>())
+        ].where((i) => i.id.isNotEmpty).toList();
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+
+  /// Oldest first (the agent sends newest last).
+  final List<ClaudeAskItem> items;
+}
+
 // ----------------------------------------------------------------- registry
 
 /// Parses a topic payload. Non-ok payloads parse to [StatusOnly] so pages can show a
@@ -892,11 +955,12 @@ TopicData parseTopic(String topic, Json j) {
     'calendar' => CalendarData(j),
     'headphones' => HeadphonesData(j),
     'pet' => PetData(j),
+    'claude.ask' => ClaudeAskData(j),
     _ => StatusOnly(j),
   };
 }
 
 const allTopics = [
   'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
-  'calendar', 'headphones', 'pet', 'media.beat',
+  'calendar', 'headphones', 'pet', 'media.beat', 'claude.ask',
 ];

@@ -6,6 +6,7 @@ from __future__ import annotations
 from .collectors.beat import BeatCollector
 from .collectors.calendar_ics import IcsCalendarCollector
 from .collectors.claude import ClaudeCollector
+from .collectors.claude_ask import ClaudeAskCollector
 from .collectors.github import GithubCollector
 from .collectors.hotspot import HotspotCollector
 from .collectors.gitlab import GitlabCollector
@@ -32,6 +33,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
     return [
         SystemCollector(),
         ClaudeCollector(cfg=cfg.claude),
+        ClaudeAskCollector(),
         NetworkCollector(store, cfg.network.ping_host, cfg.network.ping_port),
         MediaCollector(),
         BeatCollector(),

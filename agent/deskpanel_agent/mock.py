@@ -32,7 +32,7 @@ def _clamp(v: float, lo: float, hi: float) -> float:
 
 class MockProvider:
     topics = ("system", "network", "claude", "media", "media.art", "hotspot", "slack",
-              "github", "gitlab", "shortcuts", "calendar", "headphones", "media.beat")
+              "github", "gitlab", "shortcuts", "calendar", "headphones", "media.beat", "claude.ask")
 
     def __init__(self) -> None:
         self.r = random.Random(42)
@@ -81,14 +81,25 @@ class MockProvider:
             "slack.read": self._slack_read,
             "slack.open": self._slack_read,
             "headphones.mode": self._hp_mode,
+            "claude.answer": self._ask_answer,
         }
+        self.asks = [
+            {"id": "mock1", "kind": "permission", "session": "s1", "project": "buddy app", "tool": "Bash",
+             "title": "Run a command", "summary": "flutter test", "detail": "Run the app tests",
+             "created_at": t0, "expires_at": t0 + 110_000},
+            {"id": "mock2", "kind": "question", "session": "s1", "project": "buddy app", "tool": "AskUserQuestion",
+             "title": "Claude has a question", "created_at": t0, "expires_at": t0 + 110_000,
+             "questions": [{"question": "Which layout should the shop use?", "header": "Layout", "multiSelect": False,
+                            "options": [{"label": "Grid", "description": "Tiles in rows"},
+                                        {"label": "List", "description": "One per line"}]}]},
+        ]
         self.hp_mode = "nc"
 
     # -------------------------------------------------------------- lifecycle
 
     async def start(self, hub: Hub) -> None:
         self.hub = hub
-        for fn in (self._pub_beat, self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
+        for fn in (self._pub_ask, self._pub_beat, self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
                    self._pub_art, self._pub_hotspot, self._pub_slack, self._pub_github, self._pub_gitlab,
                    self._pub_shortcuts, self._pub_calendar):
             fn()
@@ -144,6 +155,17 @@ class MockProvider:
             self._set_track((self.track + 1) % len(TRACKS))
 
     # -------------------------------------------------------------- publishers
+
+    def _pub_ask(self) -> None:
+        self._pub("claude.ask", {"status": "ok", "items": self.asks})
+
+    async def _ask_answer(self, params: dict, progress: Progress) -> dict:
+        before = len(self.asks)
+        self.asks = [a for a in self.asks if a["id"] != params.get("id")]
+        if len(self.asks) == before:
+            raise ActionError("bad_request", "Already answered")
+        self._pub_ask()
+        return {}
 
     def _pub_beat(self) -> None:
         """A steady 120 BPM while the fake music plays (beats on whole half-seconds)."""
