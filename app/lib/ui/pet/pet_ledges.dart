@@ -17,6 +17,9 @@ class PetLedgeRegistry {
   /// there reach the button, not the cat.
   final avoid = <RenderBox>{};
 
+  /// The Music page's controls the cat dances on (see [PetStage]).
+  final stages = <RenderPetStage>{};
+
   void _changed() => onChange?.call();
 }
 
@@ -69,6 +72,79 @@ class RenderPetAvoid extends RenderProxyBox {
   void detach() {
     _registry?.avoid.remove(this);
     super.detach();
+  }
+}
+
+/// Marks a Music page control as a stage the cat dances on: [kind] button (a round button: it
+/// stands on its top) | track (the seek bar: it rides the playhead, [marker] 0..1) | volume (the
+/// volume bar: by its knob, [marker]). [enabled] false = not there right now (a hidden bar).
+/// The control keeps its taps: the cat only covers what's above its feet.
+class PetStage extends SingleChildRenderObjectWidget {
+  const PetStage({super.key, required this.kind, this.marker, this.enabled = true, super.child});
+  final String kind;
+  final double? marker;
+  final bool enabled;
+
+  @override
+  RenderPetStage createRenderObject(BuildContext context) =>
+      RenderPetStage(PetScope.of(context), kind: kind, marker: marker, enabled: enabled);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderPetStage renderObject) => renderObject
+    ..registry = PetScope.of(context)
+    ..update(kind, marker, enabled);
+}
+
+class RenderPetStage extends RenderProxyBox {
+  RenderPetStage(this._registry, {required this.kind, this.marker, this.enabled = true});
+  PetLedgeRegistry? _registry;
+  String kind;
+  double? marker;
+  bool enabled;
+
+  set registry(PetLedgeRegistry? r) {
+    if (r == _registry) return;
+    if (attached) _registry?.stages.remove(this);
+    _registry = r;
+    if (attached) _registry?.stages.add(this);
+  }
+
+  void update(String k, double? m, bool on) {
+    final moved = k != kind || on != enabled || (m != null && marker != null ? (m - marker!).abs() > .002 : m != marker);
+    kind = k;
+    marker = m;
+    enabled = on;
+    if (moved) _registry?._changed();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _registry?.stages.add(this);
+    _registry?._changed();
+  }
+
+  @override
+  void detach() {
+    _registry?.stages.remove(this);
+    _registry?._changed();
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _registry?._changed();
+  }
+
+  /// Its rect in [ancestor]'s coordinates (null when hidden or not laid out).
+  Rect? rectIn(RenderBox ancestor) {
+    if (!enabled || !attached || !hasSize || size.isEmpty) return null;
+    try {
+      return MatrixUtils.transformRect(getTransformTo(ancestor), Offset.zero & size);
+    } catch (_) {
+      return null;
+    }
   }
 }
 

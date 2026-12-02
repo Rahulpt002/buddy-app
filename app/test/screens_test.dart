@@ -254,24 +254,40 @@ void main() {
           final container = ProviderScope.containerOf(tester.element(find.byType(DeskPanelHome)));
           final e = container.read(petEngineProvider);
           final b = double.parse(dance);
+          // no food out: a bowl would (rightly) stop the dance for dinner
+          final pet = Map<String, dynamic>.from(container.read(topicStoreProvider)['pet']!.raw)..['bowl'] = null;
+          container.read(topicStoreProvider.notifier).ingest('pet', pet);
+          e
+            ..bowl = null
+            ..treats.clear();
           container.read(topicStoreProvider.notifier).ingest('media.beat', {
             'status': 'ok', 'live': true, 'bpm': 120.0, 'conf': .8, 'level': .9,
             'anchor_ms': DateTime.now().millisecondsSinceEpoch - (b * 500).round(),
           });
           // DANCEMOVE=<move>: dance just that move (air, disco, robot, bang, moon...)
           e.choreo.only = Platform.environment['DANCEMOVE'];
-          final stage = e.plats.where((p) => p.bar).firstOrNull ?? e.floorP!;
+          // DANCEON=button|track|volume: dance on that Music page control (the biggest button: play)
+          final on = Platform.environment['DANCEON'];
+          final onStage = on == null
+              ? null
+              : e.plats.where((p) => p.stage == on).fold<Plat?>(
+                  null, (a, p) => a == null || (p.right - p.left) > (a.right - a.left) ? p : a);
+          final stage = onStage ?? e.plats.where((p) => p.bar).firstOrNull ?? e.floorP!;
+          final sx = stage.marker != null
+              ? stage.left + stage.marker!.clamp(0.0, 1.0) * (stage.right - stage.left)
+              : (stage.x1 + stage.x2) / 2;
           e
             ..interrupt()
             ..plat = stage
-            ..x = (stage.x1 + stage.x2) / 2
+            ..x = sx.clamp(stage.x1, stage.x2)
             ..y = stage.y
             ..cur = null
-            ..steps = [PetStep('dance', x: (stage.x1 + stage.x2) / 2, lock: true)];
+            ..steps = [PetStep('dance', x: sx.clamp(stage.x1, stage.x2), lock: true)];
           // long enough to hop up onto two legs for an upright move
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 16));
           }
+
         }
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final bytes = await tester.runAsync(() async {

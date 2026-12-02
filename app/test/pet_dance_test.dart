@@ -16,15 +16,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+final _sent = <(String, Map<String, dynamic>)>[];
+
 class _Agent extends AgentController {
   @override
   ConnState build() => const ConnState(LinkStatus.demo, agentName: 'Demo laptop');
   @override
   Future<ActionResult> request(String action,
-          [Map<String, dynamic> params = const {},
-          void Function(Map<String, dynamic>)? onProgress,
-          Duration timeout = const Duration(seconds: 10)]) async =>
-      const ActionResult(true);
+      [Map<String, dynamic> params = const {},
+      void Function(Map<String, dynamic>)? onProgress,
+      Duration timeout = const Duration(seconds: 10)]) async {
+    _sent.add((action, params));
+    return const ActionResult(true);
+  }
 }
 
 class _Store extends TopicStore {
@@ -74,63 +78,91 @@ Future<(PetEngine, ProviderContainer)> _engine({bool playing = true, Json? beat}
 }
 
 void main() {
-  test('the choreographer: 2- or 4-bar moves filling 6 bars, a 2-bar finale, never the same move twice', () {
-    final ch = DanceChoreo(42);
-    String? last;
-    for (var p = 0; p < 200; p++) {
-      final level = (p % 5) / 4, live = p % 3 != 0;
-      final plan = ch.phrase(p, level: level, live: live, after: last);
-      expect(plan.map((s) => s.bars).reduce((a, b) => a + b), DanceChoreo.phraseBars);
-      expect(plan.last.bars, DanceChoreo.finaleBars);
-      for (final seg in plan.take(plan.length - 1)) {
-        expect(seg.bars, anyOf(2, 4));
+  test('the bag: every move comes up once before any comes up again, never twice in a row', () {
+    for (final seed in [1, 2, 3, 42, 99]) {
+      final ch = DanceChoreo(seed);
+      final all = DanceChoreo.moves.length;
+      final drawn = [for (var k = 0; k < all * 12; k++) ch.draw(level: .4 + (k % 7) / 10, live: true)];
+      for (var start = 0; start + all <= drawn.length; start += all) {
+        expect(drawn.sublist(start, start + all).toSet().length, all,
+            reason: 'seed $seed: bag ${start ~/ all} must hold every move once');
       }
-      for (var k = 0; k < plan.length; k++) {
-        final before = k == 0 ? last : plan[k - 1].move;
-        expect(plan[k].move, isNot(before), reason: 'phrase $p repeats ${plan[k].move} back to back');
+      for (var k = 1; k < drawn.length; k++) {
+        expect(drawn[k], isNot(drawn[k - 1]), reason: 'seed $seed: ${drawn[k]} twice in a row at $k');
       }
-      if (!live) {
-        expect(plan.every((s) => DanceChoreo.calm.contains(s.move)), isTrue, reason: 'calm moves only without the real beat');
-      }
-      last = plan.last.move;
     }
   });
 
-  test('loud music picks the big moves, quiet music the small ones', () {
-    int count(double level, Set<String> kind) {
-      final ch = DanceChoreo(7);
-      var n = 0;
-      for (var p = 0; p < 400; p++) {
-        n += ch.phrase(p, level: level, live: true).take(2).where((s) => kind.contains(s.move)).length;
+  test('loud and quiet music both reach every move; loudness only nudges a fitting move first', () {
+    for (final level in [.5, .65, .8, .95]) {
+      final ch = DanceChoreo(5);
+      final seen = <String>{};
+      for (var k = 0; k < DanceChoreo.moves.length; k++) {
+        seen.add(ch.draw(level: level, live: true));
       }
-      return n;
+      expect(seen, DanceChoreo.moves.toSet(), reason: 'level $level: one bag reaches every move');
     }
-
-    expect(count(1, DanceChoreo.big), greaterThan(count(0, DanceChoreo.big) * 2));
-    expect(count(0, DanceChoreo.small), greaterThan(count(1, DanceChoreo.small) * 2));
-    // finales: jazz hands when it's loud, a spin when it isn't, a paw wave without the real beat
-    expect(DanceChoreo(1).phrase(0, level: .9, live: true).last.move, anyOf('jazz', 'air'));
-    expect(DanceChoreo(1).phrase(0, level: .2, live: true).last.move, anyOf('spin', 'air'));
-    expect(DanceChoreo(1).phrase(0, level: .9, live: false).last.move, anyOf('paw', 'bounce'));
+    // a fresh bag opens with a big move when it's loud, a small one when it's quiet
+    expect(DanceChoreo.big, contains(DanceChoreo(8).draw(level: .9, live: true)));
+    expect(DanceChoreo.small, contains(DanceChoreo(8).draw(level: .5, live: true)));
   });
 
-  test('beats map onto the plan; each move has its look', () {
+  test('without the real beat it rotates through all the calm moves', () {
+    final ch = DanceChoreo(11);
+    final n = DanceChoreo.calm.length;
+    final drawn = [for (var k = 0; k < n * 3; k++) ch.draw(level: .6, live: false)];
+    expect(drawn.every(DanceChoreo.calm.contains), isTrue);
+    expect(drawn.take(n).toSet(), DanceChoreo.calm);
+  });
+
+  test('phrases: 8 bars of mostly 2-bar moves; every 4th ends with a bow; beats map onto the plan', () {
     final ch = DanceChoreo(3);
-    final plan = ch.phrase(0, level: .6, live: true);
-    final (m0, b0) = ch.at(0, level: .6, live: true);
-    expect((m0, b0), (plan.first.move, 0));
-    final (mEnd, _) = ch.at(31, level: .6, live: true);
-    expect(mEnd, plan.last.move);
-    final (_, bNext) = ch.at(32, level: .6, live: true);
-    expect(bNext, 0, reason: 'a new phrase starts at beat 32');
+    var twos = 0, segs = 0;
+    for (var p = 1; p <= 200; p++) {
+      final plan = ch.phrase(level: .7, live: true);
+      expect(plan.map((s) => s.bars).reduce((a, b) => a + b), DanceChoreo.phraseBars);
+      expect(plan.last.move == 'bow', p % 4 == 0, reason: 'phrase $p');
+      for (final seg in plan.where((s) => s.move != 'bow')) {
+        segs++;
+        if (seg.bars == 2) twos++;
+      }
+    }
+    expect(twos / segs, greaterThan(.6), reason: 'mostly 2 bars: the moves change often');
+    final c2 = DanceChoreo(4);
+    final (m0, b0) = c2.at(0, level: .6, live: true);
+    expect(b0, 0);
+    expect(c2.segmentStart(0), isTrue);
+    expect(c2.at(1, level: .6, live: true).$1, m0);
+    expect(c2.at(32, level: .6, live: true).$2, 0, reason: 'a new phrase starts at beat 32');
+    // a new song cues a bow for a bar
+    c2.cue(40);
+    expect(c2.at(41, level: .6, live: true), ('bow', 1));
     expect(DanceChoreo.look('air', 0), (CatPose.stand, 'dance up mv-air'));
     expect(DanceChoreo.look('bang', 3), (CatPose.stand, 'dance mv-bang'));
+    expect(DanceChoreo.look('breaking', 1), (CatPose.stand, 'dance mv-breaking'));
+    expect(DanceChoreo.look('heli', 1), (CatPose.stand, 'dance mv-heli'));
     expect(DanceChoreo.look('paw', 0), (CatPose.sit, 'dance paw'));
     expect(DanceChoreo.look('spin', 0), (CatPose.stand, 'dance spin'));
-    expect(DanceChoreo.look('spin', 3), (CatPose.stand, 'dance'));
     for (final m in uprightMoves) {
       expect(DanceChoreo.look(m, 0).$2, contains('up'), reason: '$m is danced on two legs');
     }
+  });
+
+  test('the dance beat keeps counting up while the laptop\'s beat numbers restart near 0', () async {
+    final (e, c) = await _engine(beat: _beat());
+    // 120 BPM; the laptop moves its anchor on to the latest beat twice a second
+    var last = -1.0;
+    final moves = <String>{};
+    for (var ms = 0; ms < 60000; ms += 50) {
+      final raw = (ms % 500) / 500; // the laptop's count: always within the first beat
+      final b = e.danceBeatFrom(raw, 120, ms.toDouble());
+      expect(b, greaterThanOrEqualTo(last - 1e-9));
+      last = b;
+      moves.add(e.choreo.at(b.floor(), level: .7, live: true).$1);
+    }
+    expect(last, closeTo(119.9, .2), reason: 'a minute at 120 BPM');
+    expect(moves.length, greaterThanOrEqualTo(10), reason: 'a minute of dancing goes through lots of moves');
+    c.dispose();
   });
 
   test('the beat clock: the laptop\'s beats when fresh and sure, else a steady groove', () async {
@@ -189,6 +221,91 @@ void main() {
     c.dispose();
   });
 
+  test('on the Music page it dances on the controls: buttons, the track bar (riding the playhead)', () async {
+    final (e, c) = await _engine(beat: _beat());
+    const bar = Rect.fromLTWH(170, 350, 560, 48);
+    const prev = Rect.fromLTWH(420, 260, 60, 60), play = Rect.fromLTWH(498, 252, 76, 76),
+        next = Rect.fromLTWH(592, 260, 60, 60), track = Rect.fromLTWH(330, 200, 560, 30);
+    e.stageRects = [(prev, 'button', null), (play, 'button', null), (next, 'button', null), (track, 'track', .25)];
+    e.layout(const Size(915, 412), [(bar, false, true, false)]);
+    expect(e.plats.where((p) => p.stage == 'button'), hasLength(3));
+    final tp = e.plats.singleWhere((p) => p.stage == 'track');
+    expect(tp.y, closeTo(track.center.dy - 2, .01), reason: 'stands on the bar line');
+    expect(e.choosePlat().stage, isNull, reason: 'everyday life keeps off the controls');
+    // dancing: it goes to a control, not the tab bar
+    final stages = <String>{};
+    for (var k = 0; k < 40; k++) {
+      e
+        ..cur = null
+        ..steps = []
+        ..plat = e.plats.firstWhere((p) => p.bar)
+        ..x = 400
+        ..y = bar.top;
+      e.dance();
+      final target = e.steps.lastWhere((s) => s.type == 'dance');
+      expect(target.x, isNotNull);
+      final on = e.steps.where((s) => s.plat != null).lastOrNull?.plat;
+      if (on != null) stages.add(on.stage ?? 'none');
+    }
+    expect(stages, containsAll(['button', 'track']));
+    // on the track bar it rides the playhead
+    e
+      ..plat = tp
+      ..x = tp.left + .25 * (tp.right - tp.left)
+      ..y = tp.y
+      ..cur = PetStep('dance', x: 400, lock: true)
+      ..steps = [];
+    e.choreo.only = 'bounce';
+    e.stageRects = [(prev, 'button', null), (play, 'button', null), (next, 'button', null), (track, 'track', .6)];
+    e.layout(const Size(915, 412), [(bar, false, true, false)]);
+    for (var i = 0; i < 40 && e.cur?.type == 'dance'; i++) {
+      e.frame(.05);
+    }
+    expect(e.x, closeTo(track.left + .6 * track.width, 8), reason: 'it moved along with the playhead');
+    c.dispose();
+  });
+
+  test('on a button it sometimes slips: wobbles, falls, sees stars, no annoyance, and dances again', () async {
+    final (e, c) = await _engine(beat: _beat());
+    const bar = Rect.fromLTWH(170, 350, 560, 48), play = Rect.fromLTWH(498, 252, 76, 76);
+    e.stageRects = [(play, 'button', null)];
+    e.layout(const Size(915, 412), [(bar, false, true, false)]);
+    final btn = e.plats.singleWhere((p) => p.stage == 'button');
+    // a long dance on the button (beats come from the steady test clock below)
+    e
+      ..plat = btn
+      ..x = (btn.x1 + btn.x2) / 2
+      ..y = btn.y
+      ..cur = PetStep('dance', x: (btn.x1 + btn.x2) / 2, lock: true)
+      ..steps = [];
+    _sent.clear();
+    var slipLooks = 0, segments = 0, lastSeg = -1, landed = 0, dizzy = 0;
+    for (var i = 0; i < 20 * 600; i++) {
+      e.clockShiftMs += 50; // simulated time: 10 minutes of dancing
+      // keep the laptop's beat fresh (it'd arrive twice a second)
+      if (i % 10 == 0) e.beatGot = e.now();
+      e.frame(.05);
+      if (e.look.flags.contains('mv-slip')) slipLooks++;
+      if (e.cur?.type == 'dance') {
+        final n = e.danceBeat?.floor() ?? -1;
+        if (n >= 0 && n != lastSeg && e.choreo.segmentStart(n)) {
+          segments++;
+          lastSeg = n;
+        }
+      }
+      if (e.emotes.any((m) => m.kind == 'dizzy')) dizzy++;
+      if (e.plat != null && e.cur?.type != 'fall' && e.plat!.stage == null && e.y > btn.y + 20) landed++;
+    }
+    final rate = e.slips / segments;
+    expect(e.slips, greaterThan(0));
+    expect(rate, inInclusiveRange(.05, .35), reason: '${e.slips} slips in $segments moves');
+    expect(slipLooks, greaterThan(0), reason: 'it wobbled before falling');
+    expect(dizzy, greaterThan(0), reason: 'stars after the fall');
+    expect(landed, greaterThan(0), reason: 'it landed on a ledge below');
+    expect(_sent.where((s) => s.$1 == 'pet.event' && s.$2['kind'] == 'landed'), isEmpty, reason: 'slips are comedy: no annoyance');
+    c.dispose();
+  });
+
   test('sleepy or sulking cats don\'t dance', () async {
     final (e, c) = await _engine(beat: _beat());
     e.mood = 'angry';
@@ -210,7 +327,7 @@ void main() {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
     const wears = [null, 'collar', 'bowtie', 'hat', 'bandana', 'scarf', 'crown', 'flowers', 'sunglasses', 'partyhat', 'hairbow', 'wizard', 'headphones'];
-    for (final move in [...DanceChoreo.moves, 'jazz']) {
+    for (final move in [...DanceChoreo.moves, 'bow', 'slip']) {
       for (var b = 0.0; b < 8; b += .17) {
         final (pose, flags) = DanceChoreo.look(move, b.floor());
         for (final groove in [0.0, .45, 1.0]) {

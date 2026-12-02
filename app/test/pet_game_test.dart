@@ -633,6 +633,40 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
   });
+  _musicPageTests();
+}
+
+void _musicPageTests() {
+  testWidgets('the Music page\'s controls are stages: three buttons, the speaker and the track bar', (tester) async {
+    final (e, agent) = await _app(tester);
+    await tester.tap(find.byWidgetPredicate((w) => w is DpIcon && w.name == PageId.music.icon).last, warnIfMissed: false);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(e.page, 'music');
+    final kinds = [for (final s in e.stageRects) s.$2]..sort();
+    expect(kinds, ['button', 'button', 'button', 'button', 'track'], reason: 'prev, play, next, the speaker; the seek bar');
+    final track = e.stageRects.firstWhere((s) => s.$2 == 'track');
+    expect(track.$3, inInclusiveRange(0.0, 1.0), reason: 'the playhead');
+    expect(e.plats.where((p) => p.stage != null), isNotEmpty, reason: 'they became ledges');
+    // the play button still takes a tap with the cat standing on it
+    final play = e.plats.where((p) => p.stage == 'button').reduce((a, b) => (b.right - b.left) > (a.right - a.left) ? b : a);
+    e
+      ..plat = play
+      ..x = (play.x1 + play.x2) / 2
+      ..y = play.y
+      ..cur = PetStep('pose', pose: CatPose.sit, dur: 30, lock: true)
+      ..steps = [];
+    await tester.pump(const Duration(milliseconds: 50));
+    agent.sent.clear();
+    await tester.tapAt(Offset((play.left + play.right) / 2, play.y + (play.bottom - play.y) * .6));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.where((s) => s.$1 == 'media.play_pause'), hasLength(1), reason: 'the button under its feet still works');
+    for (var k = 0; k < 4; k++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 /// The app on the Liquid Home page with [owned] items and nothing placed.

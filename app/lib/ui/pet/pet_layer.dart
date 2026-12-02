@@ -169,6 +169,10 @@ class _PetLayerState extends ConsumerState<_PetLayer> with SingleTickerProviderS
         _e.coinRect = MatrixUtils.transformRect(pill.getTransformTo(box), Offset.zero & pill.size);
       } catch (_) {}
     }
+    _e.stageRects = [
+      for (final st in widget.registry.stages)
+        if (st.rectIn(box) case final r?) (r, st.kind, st.marker),
+    ];
     _e.avoid = [
       for (final b in widget.registry.avoid)
         if (b.attached && b.hasSize)
@@ -198,7 +202,8 @@ class _PetLayerState extends ConsumerState<_PetLayer> with SingleTickerProviderS
             left: e.x - e.cw * .42,
             top: e.y - e.lift - e.ch * .92,
             width: e.cw * .84,
-            height: e.ch * .92,
+            // standing on a control: stop short of its feet so taps on the control still reach it
+            height: e.ch * .92 - (e.plat?.stage != null ? 10 : 0),
             child: Semantics(
               button: true,
               label: '${e.data?.name ?? 'Your cat'}, your cat. Tap to pet, drag to pick up.',
@@ -801,6 +806,24 @@ class _PetPainter extends CustomPainter {
             ..close();
           canvas.drawPath(path, Paint()..color = const Color(0xFFFFE27A));
           canvas.drawCircle(Offset.zero, 2, Paint()..color = const Color(0xFFFFFFFF));
+        case 'dizzy':
+          // stars circling its head after a slip
+          final star = Paint()..color = const Color(0xFFFFE27A);
+          for (var i = 0; i < 3; i++) {
+            final a = age / 260 + i * 2 * math.pi / 3;
+            final o = Offset(math.cos(a) * 11, math.sin(a) * 4);
+            final path = Path()
+              ..moveTo(o.dx, o.dy - 4)
+              ..lineTo(o.dx + 1.2, o.dy - 1.2)
+              ..lineTo(o.dx + 4, o.dy)
+              ..lineTo(o.dx + 1.2, o.dy + 1.2)
+              ..lineTo(o.dx, o.dy + 4)
+              ..lineTo(o.dx - 1.2, o.dy + 1.2)
+              ..lineTo(o.dx - 4, o.dy)
+              ..lineTo(o.dx - 1.2, o.dy - 1.2)
+              ..close();
+            canvas.drawPath(path, star);
+          }
         case 'heart' || 'anger' || 'note':
           canvas.translate(-8, 0);
           const s = Size(16, 16);

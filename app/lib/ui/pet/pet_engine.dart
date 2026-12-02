@@ -65,9 +65,18 @@ double _clamp(double v, double a, double b) => v < a ? a : (v > b ? b : v);
 class Plat {
   Plat({required this.x1, required this.x2, required this.y, required this.left, required this.right,
       required this.bottom, this.warm = false, this.bar = false, this.floor = false, this.music = false,
-      this.card = -1, this.furn});
+      this.card = -1, this.furn, this.stage, this.marker});
   final double x1, x2, y, left, right, bottom;
   final bool warm, bar, floor, music;
+
+  /// A Music page control it dances on: button | track | volume (null for cards etc.).
+  final String? stage;
+
+  /// track / volume: where the playhead / knob is, 0..1 across the bar.
+  final double? marker;
+
+  /// A small stage: a round button top (it can slip off).
+  bool get small => stage == 'button';
 
   /// The card's reading-order index on this page (-1: the tab bar, the floor, furniture).
   final int card;
@@ -114,7 +123,7 @@ class PetStep {
       {this.x, this.y, this.run = false, this.pose = CatPose.stand, this.flags = '', this.expr, this.dur = 0,
       this.face, this.on, this.tick, this.until, this.cleanup, this.end, this.lock = false, this.plat,
       this.grab, this.hop = false, this.fn, this.startled = false, this.vx = 0, this.vy = 0, this.laser = false,
-      this.endsAt = 0, this.cool = 0, this.pounce = false, this.item, this.follow = false});
+      this.endsAt = 0, this.cool = 0, this.pounce = false, this.item, this.follow = false, this.slip = false});
   final String type; // walk | pose | jump | climb | fall | chase | fn
   double? x, y;
   final bool run;
@@ -140,6 +149,7 @@ class PetStep {
   final bool pounce;
   final PetFood? item; // fetchFood: what it's eating
   final bool follow; // chase: just following the finger (bond level 8), no pouncing
+  final bool slip; // fall: slipped off a stage while dancing (comedy: no annoyance)
   // runtime
   double t = 0, x0 = 0, y0 = 0, tT = 1, h = 0, z = 0;
 }
@@ -160,60 +170,67 @@ class PetFood {
 /// One stretch of a dance: a move held for [bars] bars of 4 beats.
 typedef DanceSeg = ({String move, int bars});
 
-/// Plans the cat's dancing an 8-bar phrase at a time: moves of 2 or 4 bars picked by a weighted
-/// shuffle (never the same move twice in a row), then a 2-bar finale. Loud music favours the big
-/// moves (head bang, jazz hands, spins), quiet music the small ones (shimmy, twist, paw wave);
-/// without the song's real beat it only uses the calm ones.
+/// Plans the cat's dancing an 8-bar phrase at a time, from a shuffle bag: every move comes up
+/// once before any comes up again (the bag is refilled and reshuffled when it's empty, and a
+/// refill never starts with the move that just ended). Moves last 2 bars, sometimes 4. Loud music
+/// only nudges a big move to the front of a fresh bag (quiet music a small one); it never leaves a
+/// move out. Without the song's real beat it uses the calm moves only, rotating through all of
+/// them. Every 4th phrase ends with a curtain-call bow, and [cue] slots one in (a new song).
 class DanceChoreo {
-  DanceChoreo([int? seed]) : _seed = seed ?? DateTime.now().microsecondsSinceEpoch;
-  final int _seed;
+  DanceChoreo([int? seed]) : _r = math.Random(seed ?? DateTime.now().microsecondsSinceEpoch);
+  final math.Random _r;
 
-  static const phraseBars = 8, finaleBars = 2;
+  static const phraseBars = 8;
 
-  /// Every move except the finales.
+  /// Every move the bag deals (the bow and the slip are added by the engine).
   static const moves = ['bounce', 'paw', 'sidestep', 'spin', 'hop2', 'disco', 'air', 'clap', 'robot', 'floss', 'twist',
-    'shimmy', 'moon', 'bang'];
-  static const big = {'bang', 'spin', 'hop2', 'air', 'jazz'};
-  static const small = {'shimmy', 'twist', 'paw', 'bounce'};
+    'shimmy', 'moon', 'bang', 'jazz', 'ymca', 'sprinkler', 'chicken', 'guitar', 'cancan', 'breaking', 'heli', 'wave',
+    'salsa', 'dab'];
+  static const big = {'bang', 'spin', 'hop2', 'air', 'jazz', 'breaking', 'cancan', 'guitar', 'ymca'};
+  static const small = {'shimmy', 'twist', 'paw', 'bounce', 'wave', 'sidestep', 'heli'};
 
   /// The steady groove (no live beat): only these.
-  static const calm = {'bounce', 'paw', 'sidestep', 'twist', 'shimmy', 'clap'};
+  static const calm = {'bounce', 'paw', 'sidestep', 'twist', 'shimmy', 'clap', 'wave', 'heli', 'salsa', 'sprinkler', 'dab'};
 
-  /// How likely [move] is at loudness [level] (0..1).
-  static double weight(String move, double level) {
-    final l = level.clamp(0.0, 1.0);
-    if (big.contains(move)) return .3 + 2.4 * l;
-    if (small.contains(move)) return 2.0 - 1.6 * l;
-    return 1.0;
+  /// Loudness thresholds for the nudge (the Mac's tap mostly reports 0.5 - 0.9).
+  static const loud = .78, quiet = .58;
+
+  final _bags = <bool, List<String>>{true: [], false: []};
+  String? _last;
+
+  /// The next move from the bag ([live] picks the full bag or the calm one).
+  String draw({required double level, required bool live}) {
+    final bag = _bags[live]!;
+    if (bag.isEmpty) {
+      bag.addAll(live ? moves : moves.where(calm.contains));
+      bag.shuffle(_r);
+      // a light nudge by loudness: one fitting move to the front, nothing left out
+      final want = level >= loud ? big : level <= quiet ? small : null;
+      if (want != null) {
+        final i = bag.indexWhere((m) => want.contains(m) && m != _last);
+        if (i > 0) bag.insert(0, bag.removeAt(i));
+      }
+      // never the same move twice across a refill
+      if (bag.first == _last && bag.length > 1) bag.add(bag.removeAt(0));
+    }
+    return _last = bag.removeAt(0);
   }
 
-  /// One phrase: moves of 2 or 4 bars filling 6 bars, then a 2-bar finale; [after] = the move
-  /// before it (not repeated).
-  List<DanceSeg> phrase(int index, {required double level, required bool live, String? after}) {
-    final r = math.Random(_seed ^ (index * 7919 + 17));
-    final pool = live ? moves : moves.where(calm.contains).toList();
+  int _phrases = 0;
+
+  /// One phrase: moves of 2 bars (sometimes 4) filling 8 bars; every 4th ends with a 1-bar bow.
+  List<DanceSeg> phrase({required double level, required bool live}) {
     final out = <DanceSeg>[];
-    var bars = 0, last = after;
-    while (bars < phraseBars - finaleBars) {
-      final left = phraseBars - finaleBars - bars;
-      final len = left >= 4 && r.nextBool() ? 4 : 2;
-      final choices = pool.where((m) => m != last).toList();
-      final total = choices.fold<double>(0, (a, m) => a + weight(m, level));
-      var pick = r.nextDouble() * total, move = choices.last;
-      for (final m in choices) {
-        pick -= weight(m, level);
-        if (pick <= 0) {
-          move = m;
-          break;
-        }
-      }
-      out.add((move: move, bars: len));
+    final bow = ++_phrases % 4 == 0;
+    final fill = phraseBars - (bow ? 1 : 0);
+    var bars = 0;
+    while (bars < fill) {
+      final left = fill - bars;
+      final len = left >= 4 && _r.nextDouble() < .25 ? 4 : math.min(2, left);
+      out.add((move: draw(level: level, live: live), bars: len));
       bars += len;
-      last = move;
     }
-    var finale = !live ? 'paw' : (level > .55 ? 'jazz' : 'spin');
-    if (finale == last) finale = live ? 'air' : 'bounce';
-    out.add((move: finale, bars: finaleBars));
+    if (bow) out.add((move: 'bow', bars: 1));
     return out;
   }
 
@@ -223,12 +240,19 @@ class DanceChoreo {
   @visibleForTesting
   String? only;
 
+  /// A bow cued (a new song) from beat [cueFrom] for a bar.
+  int? _cueFrom;
+  void cue(int beat) => _cueFrom = beat;
+
   /// The move at beat [beat] and the beat within it (0..), planning each phrase as it starts.
+  /// [beat] must count steadily up (the engine's continuous dance beat).
   (String, int) at(int beat, {required double level, required bool live}) {
     if (only != null) return (only!, beat % 8);
+    final cf = _cueFrom;
+    if (cf != null && beat >= cf && beat < cf + 4) return ('bow', beat - cf);
     final pi = (beat / (phraseBars * 4)).floor();
-    final plan = _plans[pi] ??= phrase(pi, level: level, live: live, after: _plans[pi - 1]?.last.move);
-    _plans.removeWhere((k, _) => k < pi - 1);
+    final plan = _plans[pi] ??= phrase(level: level, live: live);
+    _plans.removeWhere((k, _) => k < pi - 1 || k > pi + 1);
     var b = beat - pi * phraseBars * 4;
     for (final seg in plan) {
       if (b < seg.bars * 4) return (seg.move, b);
@@ -237,11 +261,25 @@ class DanceChoreo {
     return (plan.last.move, 0);
   }
 
+  /// The segment index within its phrase at [beat] changes here: a new move starts.
+  bool segmentStart(int beat) {
+    final pi = (beat / (phraseBars * 4)).floor();
+    final plan = _plans[pi];
+    if (plan == null) return false;
+    var b = beat - pi * phraseBars * 4;
+    for (final seg in plan) {
+      if (b == 0) return true;
+      if (b < seg.bars * 4) return false;
+      b -= seg.bars * 4;
+    }
+    return false;
+  }
+
   /// What [move] looks like at beat [beatIn] of it: (pose, flags).
   static (CatPose, String) look(String move, int beatIn) => switch (move) {
         'paw' => (CatPose.sit, beatIn % 4 < 2 ? 'dance paw' : 'dance'),
         'spin' => (CatPose.stand, beatIn < 2 ? 'dance spin' : 'dance'),
-        'bang' || 'moon' => (CatPose.stand, 'dance mv-$move'),
+        'bang' || 'moon' || 'breaking' || 'heli' => (CatPose.stand, 'dance mv-$move'),
         _ when uprightMoves.contains(move) => (CatPose.stand, 'dance up mv-$move'),
         _ => (CatPose.stand, 'dance'),
       };
@@ -293,7 +331,12 @@ class PetEngine extends ChangeNotifier {
   final status = ValueNotifier<int>(0);
 
   final _clock = Stopwatch()..start();
-  double now() => _clock.elapsedMicroseconds / 1000.0;
+  double now() => _clock.elapsedMicroseconds / 1000.0 + clockShiftMs;
+
+  /// Tests: moves the engine's clock (and its idea of the wall clock) on, so a long dance can be
+  /// simulated frame by frame.
+  @visibleForTesting
+  double clockShiftMs = 0;
   final _r = math.Random();
   double get _rnd => _r.nextDouble();
   double rand(double a, double b) => a + _rnd * (b - a);
@@ -320,7 +363,7 @@ class PetEngine extends ChangeNotifier {
 
   /// The beat right now (beat n at n.0) and whether it's the song's real beat.
   (double, bool) beatNow([int? wallMs]) {
-    final wall = wallMs ?? DateTime.now().millisecondsSinceEpoch;
+    final wall = wallMs ?? DateTime.now().millisecondsSinceEpoch + clockShiftMs.round();
     final b = beatData;
     if (b != null && b.usable && now() - beatGot < 4000) return (b.beatAt(wall + skewMs()), true);
     return ((wall - _grooveT0) * grooveBpm / 60000, false);
@@ -678,7 +721,7 @@ class PetEngine extends ChangeNotifier {
       bowl!.goneAt = now();
     }
     if (b != null && (bowl == null || bowl!.goneAt != null) && !_eaten.contains(b.id) && started) {
-      final p = plat != null && !plat!.bar ? plat! : floorP!;
+      final p = plat != null && !plat!.bar && plat!.stage == null ? plat! : floorP!; // never on a control
       final side = x < (p.x1 + p.x2) / 2 ? 1 : -1;
       final bx = _clamp(plat == p ? x + side * cw * 1.1 : (p.x1 + p.x2) / 2, p.x1 + 20, p.x2 - 20);
       bowl = PetFood(id: b.id, bowl: true, x: bx, y: p.y, rest: true, plat: p, food: b.food);
@@ -740,6 +783,9 @@ class PetEngine extends ChangeNotifier {
   // ------------------------------------------------------------- ledges
 
   /// The cards' rects in layer coordinates, from the layer, after a layout change.
+  /// The Music page's controls (set by the layer before [layout]): rect, kind and marker.
+  List<(Rect, String, double?)> stageRects = const [];
+
   void layout(Size size, List<(Rect, bool warm, bool bar, bool music)> cards) {
     W = size.width;
     H = size.height;
@@ -779,6 +825,18 @@ class PetEngine extends ChangeNotifier {
           out.add(Plat(x1: fx - half, x2: fx + half, y: top, left: fx - (propSizes[f.item]?.width ?? 40) / 2 * u,
               right: fx + (propSizes[f.item]?.width ?? 40) / 2 * u, bottom: r.top, furn: f.item));
         }
+      }
+    }
+    // The Music page's controls: stages it dances on (round button tops, the track and volume bars).
+    for (final (r, kind, marker) in stageRects) {
+      if (r.top < ch * .8 || r.top > H - 6 || r.width < 8) continue;
+      if (kind == 'button') {
+        final w = math.max(3.0, r.width * .14);
+        out.add(Plat(x1: r.center.dx - w, x2: r.center.dx + w, y: r.top + 1.5, left: r.left, right: r.right,
+            bottom: r.bottom, stage: kind));
+      } else {
+        out.add(Plat(x1: r.left + 6, x2: r.right - 6, y: r.center.dy - 2, left: r.left, right: r.right, bottom: r.bottom,
+            stage: kind, marker: marker));
       }
     }
     floorP = Plat(x1: cw * .4, x2: W - cw * .4, y: H - 3, left: 0, right: W, bottom: H, floor: true);
@@ -940,7 +998,7 @@ class PetEngine extends ChangeNotifier {
   void go(Plat tp, double tx, [bool run = false]) => steps.addAll(route(tp, tx, run));
 
   Plat choosePlat([bool far = false]) {
-    final list = plats.where((p) => p != plat && (!p.floor || _rnd < .25)).toList();
+    final list = plats.where((p) => p != plat && p.stage == null && (!p.floor || _rnd < .25)).toList();
     if (list.isEmpty) return plat ?? floorP!;
     if (far) {
       double dist(Plat p) => ((p.x1 + p.x2) / 2 - px).abs() + (p.y - py).abs();
@@ -1071,21 +1129,74 @@ class PetEngine extends ChangeNotifier {
   /// on the mouse, or sits in the box.
   String? _lastToy;
 
-  /// Where it dances: the lowest card on the page (a stage), else the tab bar, else the floor.
-  Plat _dancePlat() {
-    final cards = plats.where((p) => !p.floor && !p.bar && p.furn == null && p.x2 - p.x1 > cw * 1.5).toList();
+  /// Where it dances: one of the Music page's controls (the play buttons, the track bar, the volume
+  /// bar: the buttons and bars are favoured, never [not] — the one it's hopping off), else the
+  /// lowest card on the page, else the tab bar, else the floor.
+  Plat _dancePlat([Plat? not]) {
+    final stages = plats.where((p) => p.stage != null && p != not && !blocks((p.x1 + p.x2) / 2, p.y)).toList();
+    if (stages.isNotEmpty) {
+      double w(Plat p) => switch (p.stage) { 'track' => 4.0, 'volume' => 3.0, _ => 3.0 };
+      var pickAt = _rnd * stages.fold<double>(0, (a, p) => a + w(p));
+      for (final p in stages) {
+        pickAt -= w(p);
+        if (pickAt <= 0) return p;
+      }
+      return stages.last;
+    }
+    final cards = plats.where((p) => !p.floor && !p.bar && p.furn == null && p.stage == null && p.x2 - p.x1 > cw * 1.5).toList();
     if (cards.isNotEmpty) return cards.reduce((a, b) => b.y > a.y ? b : a);
     return plats.where((p) => p.bar).firstOrNull ?? floorP!;
   }
 
-  /// Walks to its stage, then dances until the music stops or you leave the Music page.
-  void dance() {
-    final p = _dancePlat();
-    var sx = (p.x1 + p.x2) / 2;
-    if (blocks(sx, p.y)) sx = spot(p);
+  /// Where on [p] it dances: on a bar, at the playhead / knob; otherwise the middle.
+  double _danceX(Plat p) {
+    final m = p.marker;
+    final x0 = m != null ? p.left + m.clamp(0.0, 1.0) * (p.right - p.left) : (p.x1 + p.x2) / 2;
+    return _clamp(x0, p.x1, p.x2);
+  }
+
+  /// Walks (or jumps) to a stage, then dances until the music stops or you leave the Music page.
+  void dance([Plat? not]) {
+    final p = _dancePlat(not);
+    var sx = _danceX(p);
+    if (p.stage == null && blocks(sx, p.y)) sx = spot(p);
     go(p, sx);
     steps.add(PetStep('dance', x: sx, lock: true));
   }
+
+  /// Dancing: a continuous beat count, locked to the song's beat. The laptop's beat numbers count
+  /// from a recent beat that it moves on twice a second, so they restart near 0 all the time; the
+  /// choreography needs a count that keeps going up. Each new reading keeps its phase and takes the
+  /// whole beats from where the count should be by now.
+  double? _contBeat;
+  double _contAt = 0;
+  double danceBeatFrom(double raw, double bpm, double nowMs) {
+    final prev = _contBeat;
+    double b;
+    if (prev == null || nowMs - _contAt > 3000) {
+      b = raw - raw.floorToDouble(); // a fresh start: keep the phase, count from 0
+    } else {
+      final expect = prev + (nowMs - _contAt) * bpm / 60000;
+      b = raw + (expect - raw).roundToDouble();
+      if (b < prev - .25) b = expect; // never backwards
+    }
+    _contBeat = b;
+    _contAt = nowMs;
+    return b;
+  }
+
+  /// Dancing on a small stage: a slip is planned for this beat (the wobble starts, then it falls).
+  int? _slipBeat;
+  int _slips = 0;
+  @visibleForTesting
+  int get slips => _slips;
+
+  /// About one move in six on a small stage ends in a slip.
+  static const slipChance = 1 / 6;
+
+  /// The song it's dancing to (a new one gets a bow).
+  String? trackTitle;
+  String? _dancedTo;
 
 
   void playWith(String kind) {
@@ -1690,6 +1801,13 @@ class PetEngine extends ChangeNotifier {
     y = p.y;
     x = _clamp(x, p.x1, p.x2);
     tilt = 0;
+    if (c != null && c.type == 'fall' && c.slip) {
+      steps.insertAll(0, [
+        PetStep('pose', pose: CatPose.loaf, expr: CatExpr.wide, flags: 'puff', dur: .7, on: () => emote('dizzy', 2)),
+        PetStep('pose', pose: CatPose.stand, expr: CatExpr.happy, flags: 'stretch', dur: 1.1),
+      ]);
+      return;
+    }
     if (c != null && c.type == 'fall') {
       final hard = c.vy > ch * 14;
       if (hard && !c.startled) _send('landed');
@@ -1812,18 +1930,25 @@ class PetEngine extends ChangeNotifier {
           cur = null;
           danceBeat = null;
           danceRise = 0;
+          _slipBeat = null;
           if (p != null) steps.add(_sit(1.2, expr: CatExpr.happy));
           return;
         }
-        final (b, live) = beatNow();
+        final (raw, live) = beatNow();
         final lvl = beatData?.level ?? .5;
+        final bpm = live ? (beatData?.bpm ?? grooveBpm) : grooveBpm;
+        final b = danceBeatFrom(raw, bpm, now());
         danceBeat = b;
         danceAmp = live ? .5 + .5 * lvl : .45;
         final n = b.floor();
+        // a new song: a curtain-call bow first
+        if (trackTitle != null && _dancedTo != null && trackTitle != _dancedTo) choreo.cue(n + 1);
+        _dancedTo = trackTitle;
         if (n != _danceN) {
-          if (_danceN >= 0 && n % 4 == 0) emote('note');
-          if (_danceN >= 0 && danceMoveNow == 'clap') emote('spark');
-          if (_danceN >= 0 && danceMoveNow == 'jazz') emote('sparkle', 2);
+          final first = _danceN < 0;
+          if (!first && n % 4 == 0) emote('note');
+          if (!first && danceMoveNow == 'clap') emote('spark');
+          if (!first && danceMoveNow == 'jazz') emote('sparkle', 2);
           _danceN = n;
           c.cool += 1; // beats danced
           // a hungry cat breaks off after a phrase to ask for food, then comes back
@@ -1833,8 +1958,36 @@ class PetEngine extends ChangeNotifier {
             danceBeat = null;
             return;
           }
+          final slip = _slipBeat;
+          if (slip != null && n >= slip + 1) {
+            // the wobble is over: off it goes (comedy: it lands, sees stars and climbs back up)
+            _slipBeat = null;
+            _slips++;
+            final side = _rnd < .5 ? -1.0 : 1.0;
+            dir = side;
+            danceBeat = null;
+            danceRise = 0;
+            cur = PetStep('fall', vx: side * cw * 1.6, vy: -ch * 3, slip: true);
+            _begin(cur!);
+            return;
+          }
+          if (slip == n) emote('!');
+          if (!first && slip == null) {
+            // a new phrase: now and then it hops over to another of the page's controls
+            final stages = plats.where((q) => q.stage != null).length;
+            if (n % (DanceChoreo.phraseBars * 4) == 0 && stages > 1 && _rnd < .55) {
+              cur = null;
+              danceBeat = null;
+              danceRise = 0;
+              dance(p);
+              return;
+            }
+            // a new move on a small stage: now and then it slips (a beat of wobbling, then a fall)
+            if (p.small && choreo.segmentStart(n) && _rnd < slipChance) _slipBeat = n + 1;
+          }
         }
-        final (move, beatIn) = choreo.at(n, level: lvl, live: live);
+        var (move, beatIn) = choreo.at(n, level: lvl, live: live);
+        if (_slipBeat != null && n >= _slipBeat!) move = 'slip';
         if (move != danceMoveNow) {
           danceMoveNow = move;
           if (uprightMoves.contains(move) != (danceRise > .5)) emote('note');
@@ -1842,29 +1995,33 @@ class PetEngine extends ChangeNotifier {
         // up onto two legs / back down to four: a quick hop
         final up = uprightMoves.contains(move);
         danceRise = _clamp(danceRise + (up ? 1 : -1) * dt / .22, 0, 1);
-        final bpm = live ? (beatData?.bpm ?? grooveBpm) : grooveBpm;
-        double tx = c.x!;
-        if (move == 'sidestep') {
+        // where it dances: on a bar it rides the playhead / sits by the knob; else its spot
+        final base = p.stage != null ? _danceX(p) : c.x!;
+        final room = p.x2 - p.x1 > cw * .9;
+        if (move == 'sidestep' && room) {
           // a step to one side on each beat, facing the way it steps
-          tx = _clamp(c.x! + ((n % 2 == 0) ? -1.0 : 1.0) * cw * .22, p.x1, p.x2);
+          final tx = _clamp(base + ((n % 2 == 0) ? -1.0 : 1.0) * cw * .22, p.x1, p.x2);
           if ((tx - x).abs() > 1) dir = (tx - x).sign;
           x += (tx - x) * math.min(1.0, dt * 7);
-        } else if (move == 'moon') {
+        } else if (move == 'moon' && room) {
           // moonwalk: slides backwards (legs walking forwards), turning round at the ends
           x -= dir * cw * .5 * dt * bpm / 60;
-          if (x < p.x1 + cw * .3 || x > p.x2 - cw * .3) {
-            x = _clamp(x, p.x1 + cw * .3, p.x2 - cw * .3);
+          final lo = math.max(p.x1, base - cw * .6), hi = math.min(p.x2, base + cw * .6);
+          if (x < lo || x > hi) {
+            x = _clamp(x, lo, hi);
             dir = -dir;
           }
         } else {
-          x += (tx - x) * math.min(1.0, dt * 2.5); // drift back to the middle of its stage
+          x += (base - x) * math.min(1.0, dt * 2.5); // back to its spot (on a bar: the moving playhead)
         }
-        final (pose, base) = DanceChoreo.look(move, beatIn);
-        var flags = base;
+        final (pose, baseFlags) = DanceChoreo.look(move, beatIn);
+        var flags = baseFlags;
         if (danceRise > .02 && !flags.contains(' up')) flags = 'dance up mv-$move';
-        // faces: wide-eyed robot, open-mouthed head bang, a wink now and then, happy otherwise
+        // faces: wide-eyed robot and slips, open-mouthed head bang, a wink now and then, happy otherwise
         CatExpr expr;
-        if (mood == 'hungry' || mood == 'sad') {
+        if (move == 'slip') {
+          expr = CatExpr.wide;
+        } else if (mood == 'hungry' || mood == 'sad') {
           expr = CatExpr.neutral;
         } else if (move == 'robot') {
           expr = CatExpr.wide;
@@ -2078,6 +2235,7 @@ final petEngineProvider = Provider<PetEngine>((ref) {
   ref.listen(topicProvider('media'), (_, n) {
     final d = n?.data;
     e.playing = d is MediaData && d.playing;
+    e.trackTitle = d is MediaData ? d.title : null;
   }, fireImmediately: true);
   // the music's beat (subscribed on the Music page): the cat dances to it there
   ref.listen(topicProvider('media.beat'), (_, n) {

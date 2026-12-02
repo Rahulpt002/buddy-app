@@ -12,6 +12,7 @@ import '../../core/settings.dart';
 import '../fmt.dart';
 import '../icons.dart';
 import '../pages/kit.dart';
+import '../pet/pet_ledges.dart' show PetStage;
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import 'liquid_kit.dart';
@@ -294,11 +295,16 @@ class _Music extends ConsumerWidget {
                 final pos = m.positionNow(now, skewMs: skew);
                 final total = m.durationMs ?? 0;
                 return Column(children: [
-                  LqSlider(
-                    value: total == 0 ? 0 : pos / total,
-                    onChanged: m.canSeek && total > 0
-                        ? (f) => act(context, ref, 'media.seek', {'position_ms': (f * total).round()})
-                        : null,
+                  // the cat dances on the track bar, riding the playhead
+                  PetStage(
+                    kind: 'track',
+                    marker: total == 0 ? 0 : (pos / total).clamp(0.0, 1.0),
+                    child: LqSlider(
+                      value: total == 0 ? 0 : pos / total,
+                      onChanged: m.canSeek && total > 0
+                          ? (f) => act(context, ref, 'media.seek', {'position_ms': (f * total).round()})
+                          : null,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Row(children: [
@@ -387,13 +393,26 @@ class _TransportState extends ConsumerState<_Transport> {
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 200),
               opacity: _open && !wide ? 0 : 1,
+              // the cat dances on top of these buttons too (and sometimes slips off)
               child: Row(children: [
-                LqButton.icon('prev', () => act(context, ref, 'media.prev'), size: 60, iconSize: 22),
+                PetStage(
+                  kind: 'button',
+                  enabled: !(_open && !wide),
+                  child: LqButton.icon('prev', () => act(context, ref, 'media.prev'), size: 60, iconSize: 22),
+                ),
                 const SizedBox(width: 18),
-                LqButton.icon(m.playing ? 'pause' : 'play', () => act(context, ref, 'media.play_pause'),
-                    size: 76, iconSize: 28),
+                PetStage(
+                  kind: 'button',
+                  enabled: !(_open && !wide),
+                  child: LqButton.icon(m.playing ? 'pause' : 'play', () => act(context, ref, 'media.play_pause'),
+                      size: 76, iconSize: 28),
+                ),
                 const SizedBox(width: 18),
-                LqButton.icon('next', () => act(context, ref, 'media.next'), size: 60, iconSize: 22),
+                PetStage(
+                  kind: 'button',
+                  enabled: !(_open && !wide),
+                  child: LqButton.icon('next', () => act(context, ref, 'media.next'), size: 60, iconSize: 22),
+                ),
               ]),
             ),
           ),
@@ -424,13 +443,16 @@ class _TransportState extends ConsumerState<_Transport> {
                         child: IgnorePointer(ignoring: !_open, child: _bar(vol)),
                       ),
                     ),
-                    Press(
-                      onTap: _toggle,
-                      scale: 1.08,
-                      child: SizedBox(
-                        width: _btn,
-                        height: _btn,
-                        child: Center(child: DpIcon(vol == 0 ? 'speakerOff' : 'speaker', size: 18, color: lqTx)),
+                    PetStage(
+                      kind: 'button',
+                      child: Press(
+                        onTap: _toggle,
+                        scale: 1.08,
+                        child: SizedBox(
+                          width: _btn,
+                          height: _btn,
+                          child: Center(child: DpIcon(vol == 0 ? 'speakerOff' : 'speaker', size: 18, color: lqTx)),
+                        ),
                       ),
                     ),
                   ]),
@@ -456,12 +478,18 @@ class _TransportState extends ConsumerState<_Transport> {
         Expanded(
           child: Listener(
             onPointerDown: (_) => _touch(), // dragging keeps it open
-            child: LqSlider(
-              value: (vol ?? 0) / 100,
-              onChanged: (f) {
-                _touch();
-                act(context, ref, 'volume.set', {'pct': (f * 100).round()});
-              },
+            // the volume bar, while it's open: the cat dances by its knob
+            child: PetStage(
+              kind: 'volume',
+              marker: (vol ?? 0) / 100,
+              enabled: _open,
+              child: LqSlider(
+                value: (vol ?? 0) / 100,
+                onChanged: (f) {
+                  _touch();
+                  act(context, ref, 'volume.set', {'pct': (f * 100).round()});
+                },
+              ),
             ),
           ),
         ),
