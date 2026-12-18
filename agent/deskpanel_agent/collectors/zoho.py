@@ -10,7 +10,10 @@ Two sources, each optional:
 How often Zoho is asked (it allows 30 calls a minute, shared with the CSAP timer app):
 - my running timer every minute (paused ones every 5 minutes), and right after a button press;
 - today's logs every 5 minutes for the projects I have open tickets in;
-- a sweep of every project's tickets every 30 minutes (statuses and priorities once a day).
+- the projects I have tickets in every 10 minutes, and every project once an hour (statuses,
+  priorities and item types once a day). The page's Sync button asks for a full read now.
+Background reads are paced at 18 a minute at most, which is what makes a full read take a couple
+of minutes; Zoho itself has not been the one slowing it.
 Nothing is asked while no screen shows the page. The last ticket list is kept in the Store so a
 restart shows it at once.
 """
@@ -18,10 +21,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import logging
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import httpx
 
@@ -33,12 +37,13 @@ from ..zoho_sprints import (
     ALREADY_RUNNING, UNDER_A_MINUTE, Item, Project, Sprints, Timer, ZohoError,
 )
 from .base import BaseProvider
-from .csap import EXPIRED_MSG as CSAP_EXPIRED, Attendance, CsapAuthError, fetch_attendance
+from .csap import EXPIRED_MSG as CSAP_EXPIRED, Attendance, CsapAuthError, fetch_attendance, fetch_check_in
 
 log = logging.getLogger(__name__)
 
 CACHE_KEY = "zoho.cache"
-TIMER_S, LOGS_S, SWEEP_S, ATTENDANCE_S = 60, 5 * 60, 30 * 60, 60
+TIMER_S, LOGS_S, SWEEP_S, ATTENDANCE_S = 60, 5 * 60, 10 * 60, 60
+FULL_EVERY = 6            # every sixth sweep reads every project, the others only mine
 META_S = 24 * 3600
 PAUSED_EVERY = 5          # timer polls between looks at my paused timers
 AFTER_STOP_S = 20         # Zoho needs a moment to write the log of a stopped timer
@@ -68,7 +73,10 @@ def priority(name: str | None) -> str | None:
 class Meta:
     statuses: dict[str, tuple[str, int, int]] = field(default_factory=dict)  # id → (name, type, order)
     priorities: dict[str, str] = field(default_factory=dict)
-    at: float = 0.0
+    types: dict[str, str] = field(default_factory=dict)
+    sprints: dict[str, str] = field(default_factory=dict)  # id → name, refreshed with every sweep
+    backlog: str | None = None  # the project's backlog container
+    at: float = 0.0  # when the statuses, priorities and types were read (time.time())
 
 
 class ZohoCollector(BaseProvider):
@@ -88,15 +96,22 @@ class ZohoCollector(BaseProvider):
         self.meta: dict[str, Meta] = {}
         self.items: dict[str, Item] = {}                    # my open tickets, by item id
         self.logs: dict[str, tuple[str, dict[str, int]]] = {}  # project → (day, item id → ms I logged)
-        self.just_logged: dict[str, int] = {}               # a stopped timer's time, until Zoho's log is read
+        # A timer just stopped from here: its time counts at once, until Zoho's own log shows up in
+        # a read. item id → (project, ms, what Zoho had for the item today before, when stopped).
+        self.just_logged: dict[str, tuple[str, int, int, int]] = {}
         self.timer: Timer | None = None
         self.global_timers = True                           # False once Zoho refuses the "my timers" list
         self.problem: str | None = None
+        self.syncing: str | None = None                     # the project being read right now
+        self.synced_at: int | None = None
         self._polls = 0
+        self._sweeps = 0
         self._kick = asyncio.Event()
+        self._sync_now = asyncio.Event()
         self._later: set[asyncio.Task] = set()
         self._cached: dict | None = None
-        self.actions = {"zoho.start": self._start, "zoho.toggle": self._toggle, "zoho.stop": self._stop}
+        self.actions = {"zoho.start": self._start, "zoho.toggle": self._toggle, "zoho.stop": self._stop,
+                        "zoho.ticket": self._ticket, "zoho.status": self._status, "zoho.sync": self._sync}
 
     @property
     def zoho_on(self) -> bool:
@@ -117,15 +132,36 @@ class ZohoCollector(BaseProvider):
             self.http = httpx.AsyncClient(headers={"User-Agent": "DeskPanel"})
         if self.zoho_on and self.api is None:
             self.api = Sprints(self.http, self.cfg.client_id, self.cfg.client_secret, self.cfg.refresh_token)
-        cached = self.store.get(CACHE_KEY)
-        if isinstance(cached, dict) and self.zoho_on:
-            try:  # yesterday's list, at once; the timer and today's numbers follow
-                self._cached = cached
-                self.publish("zoho", ZohoData.model_validate(cached))
-                return
-            except ValueError:
-                pass
+        if self.zoho_on and self._restore(self.store.get(CACHE_KEY)):
+            self.publish("zoho", self.snapshot())  # the last list, at once; the timer and today's numbers follow
+            return
         self.publish("zoho", TopicData(status="starting") if self.zoho_on else self.snapshot())
+
+    def _restore(self, cached) -> bool:
+        """Picks up where the last run stopped: its projects, statuses and my tickets, so the
+        page is complete (and its buttons work) while Zoho is read again."""
+        if not isinstance(cached, dict) or cached.get("v") != 2:
+            return False
+        try:
+            projects = {p["id"]: Project(**p) for p in cached["projects"]}
+            # saved before backlogs were read (no "backlog" key): at 0, so it is all read again
+            complete = all("backlog" in m for m in cached["meta"].values())
+            meta = {pid: Meta({k: (str(v[0]), int(v[1]), int(v[2])) for k, v in m["statuses"].items()},
+                              dict(m["priorities"]), dict(m["types"]), dict(m["sprints"]), m.get("backlog"),
+                              at=float(m.get("at") or 0) if complete else 0.0)
+                    for pid, m in cached["meta"].items()}
+            items = {i["id"]: Item(**{**i, "owners": tuple(i["owners"])}) for i in cached["items"]}
+            logs = {pid: (str(v[0]), {str(k): int(ms) for k, ms in v[1].items()})
+                    for pid, v in (cached.get("logs") or {}).items()}
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+            return False
+        self.projects, self.meta, self.items, self.logs = projects, meta, items, logs
+        self.synced_at = cached.get("synced_at") if isinstance(cached.get("synced_at"), int) else None
+        self._cached = cached
+        # Everything is already on screen, so the first read is the quick one (my projects only);
+        # the read of every project follows on the next round.
+        self._sweeps = FULL_EVERY - 1 if items and complete else 0
+        return bool(items)
 
     def loops(self) -> list[str]:
         return ([*(["run_attendance"] if self.csap_on else []),
@@ -154,10 +190,17 @@ class ZohoCollector(BaseProvider):
     # ------------------------------------------------------------------ attendance
 
     async def run_attendance(self) -> None:
+        first: tuple[str, int | None] = ("", None)  # the day, and its first check-in
+        n = 0
         while True:
             await self._watched()
             try:
-                self.att = await fetch_attendance(self.http, self.csap.token, self.now())
+                day = self._day()
+                # the first check-in: asked for until there is one, then every 15 minutes
+                if first[0] != day or first[1] is None or n % 15 == 0:
+                    first = (day, await fetch_check_in(self.http, self.csap.token, day))
+                n += 1
+                self.att = await fetch_attendance(self.http, self.csap.token, self.now(), first[1])
             except CsapAuthError:
                 log.warning("csap: %s", CSAP_EXPIRED)
                 self.att = None
@@ -173,35 +216,54 @@ class ZohoCollector(BaseProvider):
     async def run_tickets(self) -> None:
         while True:
             await self._watched()
+            asked = self._sync_now.is_set()
+            self._sync_now.clear()
             try:
-                await self.sweep()
+                await self.sweep(full=asked or self._sweeps % FULL_EVERY == 0)
+                self._sweeps += 1
                 wait = SWEEP_S
             except ZohoError as e:
                 self._failed("ticket sweep", e)
                 wait = 5 * 60
-            await asyncio.sleep(wait)
+            finally:
+                if self.syncing is not None:
+                    self.syncing = None
+                    self._publish()
+            try:  # the next sweep, or sooner when the page's Sync button is pressed
+                await asyncio.wait_for(self._sync_now.wait(), wait)
+            except asyncio.TimeoutError:
+                pass
 
     def _open(self, item: Item) -> bool:
         """Shown on the page: not closed, and not in a status the config leaves out (QA Review)."""
         st = self.meta.get(item.project_id, Meta()).statuses.get(item.status_id or "")
         return st is None or (st[1] != 1 and st[0].strip().lower() not in self.skip)
 
-    async def sweep(self) -> None:
-        """Every project: my tickets in its upcoming and active sprints and its backlog, and what
-        I logged there today. Projects that had open tickets last time go first."""
+    async def sweep(self, full: bool = True) -> None:
+        """My tickets in each project's upcoming and active sprints and its backlog, and what I
+        logged there today. [full] reads every project; otherwise only those I have tickets in.
+        Projects that had open tickets last time go first."""
         api = self.api
         assert api is not None
-        projects = await api.projects(self.team)
-        self.projects = {p.id: p for p in projects}
-        had = {i.project_id for i in self.items.values()} | set((self._cached or {}).get("projects") or [])
-        for p in sorted(projects, key=lambda p: p.id not in had):
+        had = {i.project_id for i in self.items.values()}
+        if full or not self.projects:
+            self.syncing = "your projects"
+            self._publish()
+            self.projects = {p.id: p for p in await api.projects(self.team)}
+            full = True
+        todo = [p for p in self.projects.values() if full or p.id in had]
+        for p in sorted(todo, key=lambda p: p.id not in had):
+            self.syncing = p.name
+            self._publish()
             try:
                 meta = self.meta.get(p.id)
-                if meta is None or time.monotonic() - meta.at > META_S:
+                if meta is None or time.time() - meta.at > META_S:
                     meta = Meta(await api.statuses(self.team, p.id), await api.priorities(self.team, p.id),
-                                time.monotonic())
+                                await api.item_types(self.team, p.id),
+                                backlog=await api.backlog_id(self.team, p.id), at=time.time())
                     self.meta[p.id] = meta
-                containers = dict.fromkeys([*await api.sprint_ids(self.team, p.id), p.backlog_id, p.board_id])
+                meta.sprints = await api.sprints(self.team, p.id)
+                containers = dict.fromkeys([*meta.sprints, meta.backlog, p.backlog_id, p.board_id])
                 mine: dict[str, Item] = {}
                 for c in containers:
                     if c is None:
@@ -230,6 +292,7 @@ class ZohoCollector(BaseProvider):
         gone = {i for i, v in self.items.items() if v.project_id not in self.projects}
         for i in gone:
             del self.items[i]
+        self.syncing, self.synced_at = None, self.now()
         self._publish()
 
     # ------------------------------------------------------------------ today's logs
@@ -247,13 +310,11 @@ class ZohoCollector(BaseProvider):
                 seen.add(l.id)
                 mine[l.item_id or ""] = mine.get(l.item_id or "", 0) + l.ms
         self.logs[project] = (day, mine)
-        for item_id in [i for i in self.just_logged if self._project_of(i) == project and i in mine]:
-            del self.just_logged[item_id]  # Zoho's own log has arrived
-
-    def _project_of(self, item_id: str) -> str | None:
-        if item_id in self.items:
-            return self.items[item_id].project_id
-        return self.timer.project_id if self.timer and self.timer.item_id == item_id else None
+        for item_id, (pid, ms, before, at) in list(self.just_logged.items()):
+            # Zoho's own log has arrived (the item's total grew by about that much), or it never
+            # will (ten minutes on): either way stop adding the time here, so it isn't counted twice
+            if pid == project and (mine.get(item_id, 0) >= before + ms - 60_000 or self.now() - at > 600_000):
+                del self.just_logged[item_id]
 
     async def run_logs(self) -> None:
         while True:
@@ -371,7 +432,7 @@ class ZohoCollector(BaseProvider):
         if not self.zoho_on or self.api is None:
             raise ActionError("unconfigured", "Zoho isn't connected. Run `deskpanel-agent zoho-login` on the laptop")
         if not self.cfg.timer_control:
-            raise ActionError("forbidden", "Timer buttons are turned off on the laptop")
+            raise ActionError("forbidden", "Changing Zoho from the phone is turned off on the laptop")
         return self.api
 
     def _current(self) -> Timer:
@@ -401,15 +462,17 @@ class ZohoCollector(BaseProvider):
         self.timer = None
         if minutes < 1 or UNDER_A_MINUTE.search(str(body.get("message") or "")):
             return ""
-        self.just_logged[t.item_id] = self.just_logged.get(t.item_id, 0) + minutes * 60_000
+        day, by_item = self.logs.get(t.project_id, ("", {}))
+        before = by_item.get(t.item_id, 0) if day == self._day() else 0
+        pending = self.just_logged.get(t.item_id)
+        self.just_logged[t.item_id] = (t.project_id, (pending[1] if pending else 0) + minutes * 60_000,
+                                       pending[2] if pending else before, now)
         self._soon(self._after_stop(t.project_id))
         return f"Logged {dur(minutes)} to {self._label(t)}"
 
     async def _start(self, params: dict, progress: Progress) -> dict:
         api = self._ready()
-        item = self.items.get(str(params.get("id")))
-        if item is None:
-            raise ActionError("bad_request", "That ticket isn't in your list any more")
+        item = self._item(params)
         if self.timer is not None and self.timer.item_id == item.id:
             return await self._toggle(params, progress)
         try:
@@ -483,13 +546,84 @@ class ZohoCollector(BaseProvider):
         self._publish()
         return {"message": logged or "Timer stopped. Under a minute, so nothing was logged"}
 
+    # ------------------------------------------------------------------ reading and changing a ticket
+
+    def _item(self, params: dict) -> Item:
+        item = self.items.get(str(params.get("id")))
+        if item is None:
+            raise ActionError("bad_request", "That ticket isn't in your list any more")
+        return item
+
+    def _statuses(self, item: Item) -> list[dict]:
+        """What the ticket can be moved to: the project's statuses as open, in progress, done
+        ("In progress" itself before the other in-progress ones), then in Zoho's own order."""
+        kinds = {0: "todo", 2: "progress", 1: "done"}
+        statuses = self.meta.get(item.project_id, Meta()).statuses
+
+        def order(s: tuple[str, tuple[str, int, int]]) -> tuple:
+            name, kind, zoho_order = s[1]
+            return ({0: 0, 2: 1, 1: 2}[kind], re.search(r"in[\s-]?progress", name, re.I) is None, zoho_order)
+
+        return [{"id": sid, "name": name, "kind": kinds[kind]}
+                for sid, (name, kind, _o) in sorted(statuses.items(), key=order)]
+
+    async def _ticket(self, params: dict, progress: Progress) -> dict:
+        """A ticket in full, read from Zoho now: its description, people, dates and statuses."""
+        if not self.zoho_on or self.api is None:
+            raise ActionError("unconfigured", "Zoho isn't connected. Run `deskpanel-agent zoho-login` on the laptop")
+        item = self._item(params)
+        try:
+            d = await self.api.item_details(self.team, item)
+        except ZohoError as e:
+            raise self._refused(e) from None
+        if d["status_id"] and d["status_id"] != item.status_id:  # changed on the website since the last sweep
+            item.status_id = d["status_id"]
+            if not self._open(item):
+                self.items.pop(item.id, None)
+            self._publish()
+        if d["due"] != item.due:
+            item.due = d["due"]
+            self._publish()
+        meta = self.meta.get(item.project_id, Meta())
+        return {**d, "id": item.id, "priority": meta.priorities.get(item.priority_id or "") or None,
+                "statuses": self._statuses(item), "can_change": self.cfg.timer_control}
+
+    async def _status(self, params: dict, progress: Progress) -> dict:
+        api, item = self._ready(), self._item(params)
+        target = next((s for s in self._statuses(item) if s["id"] == str(params.get("status_id"))), None)
+        if target is None:
+            raise ActionError("bad_request", "That status isn't in this project's workflow")
+        if target["id"] == item.status_id:
+            return {"message": f"#{item.number} is already in {target['name']}"}
+        if self.timer is not None and self.timer.item_id == item.id and target["kind"] == "done":
+            raise ActionError("bad_request", "Stop the timer on this ticket first")
+        try:
+            await api.set_status(self.team, item, target["id"])
+        except ZohoError as e:
+            raise self._refused(e) from None
+        item.status_id = target["id"]
+        if not self._open(item):
+            self.items.pop(item.id, None)  # done, or in a status that stays off the page
+        self._publish()
+        return {"message": f"#{item.number} moved to {target['name']}", "gone": item.id not in self.items}
+
+    async def _sync(self, params: dict, progress: Progress) -> dict:
+        """The page's Sync button: read every project's tickets, the timer and today's logs now."""
+        if not self.zoho_on:
+            raise ActionError("unconfigured", "Zoho isn't connected. Run `deskpanel-agent zoho-login` on the laptop")
+        if self.syncing is not None:
+            return {"message": "Already syncing"}
+        self._sync_now.set()
+        self._kick.set()
+        return {"message": "Syncing with Zoho"}
+
     # ------------------------------------------------------------------ what the phone gets
 
     def snapshot(self) -> ZohoData | TopicData:
         if self.problem:
             return TopicData(status="error", message=self.problem)
         now, day, cur, att = self.now(), self._day(), self.timer, self.att
-        logged: dict[str, int] = dict(self.just_logged)
+        logged: dict[str, int] = {item_id: ms for item_id, (_p, ms, _b, _at) in self.just_logged.items()}
         for d, by_item in self.logs.values():
             if d == day:
                 for item_id, ms in by_item.items():
@@ -499,9 +633,13 @@ class ZohoCollector(BaseProvider):
             meta = self.meta.get(item.project_id, Meta())
             st = meta.statuses.get(item.status_id or "")
             mins = logged.get(item.id, 0) // 60_000
+            project = self.projects.get(item.project_id)
             return ZohoTicket(
                 id=item.id, key=f"#{item.number}", title=item.name,
-                project=self.projects[item.project_id].name if item.project_id in self.projects else None,
+                project=project.name if project else None,
+                status_name=st[0] if st else None, type=meta.types.get(item.type_id or "") or None,
+                sprint=meta.sprints.get(item.container_id) or (
+                    "Backlog" if item.container_id in (meta.backlog, project.backlog_id if project else None) else None),
                 priority=priority(meta.priorities.get(item.priority_id or "")),
                 status="progress" if (st is not None and st[1] == 2) or (cur is not None and cur.item_id == item.id) else "todo",
                 due=item.due, logged_min=mins, today_min=mins, color=COLORS[n % len(COLORS)])
@@ -527,7 +665,7 @@ class ZohoCollector(BaseProvider):
             office_in=att.is_in if att else True,
             break_min=att.break_ms // 60_000 if att else 0,
             target_min=round(self.cfg.target_hours * 60), shift_min=round(self.cfg.office_hours * 60),
-            timer=timer, tickets=tickets,
+            timer=timer, tickets=tickets, syncing=self.syncing, synced_at=self.synced_at,
             other_today_min=sum(ms for i, ms in logged.items() if i not in shown) // 60_000)
 
     def _publish(self) -> None:
@@ -536,11 +674,16 @@ class ZohoCollector(BaseProvider):
         data = self.snapshot()
         self.publish("zoho", data)
         if isinstance(data, ZohoData) and self.zoho_on and self.items:
-            # kept for the next start: the tickets, without the timer or today's numbers
-            keep = ZohoData(target_min=data.target_min, shift_min=data.shift_min,
-                            tickets=[t.model_copy(update={"today_min": 0, "logged_min": 0}) for t in data.tickets
-                                     if t.id in self.items]).model_dump(mode="json")
-            keep["projects"] = sorted({i.project_id for i in self.items.values()})
+            # kept for the next start: projects, their statuses, my tickets and the logs read so far
+            # (a day's logs only count on that day), but not the timer
+            keep = json.loads(json.dumps({
+                "v": 2, "synced_at": self.synced_at,
+                "projects": [asdict(p) for p in self.projects.values()],
+                "meta": {pid: {"statuses": m.statuses, "priorities": m.priorities, "types": m.types,
+                               "sprints": m.sprints, "backlog": m.backlog, "at": m.at}
+                         for pid, m in self.meta.items()},
+                "items": [asdict(i) for i in self.items.values()],
+                "logs": {pid: [day, by_item] for pid, (day, by_item) in self.logs.items()}}))
             if keep != self._cached:
                 self._cached = keep
                 self.store.set(CACHE_KEY, keep)

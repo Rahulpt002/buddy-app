@@ -85,6 +85,30 @@ def test_decodes_the_readable_timer_list_and_counts_time():
     assert Timer(id="1").elapsed(NOW) == 0
 
 
+# "My timers" as Zoho really answers it (ids shortened): other tables ride along in the same body.
+_MY_TIMER_EXTRAS = {"next": "False", "ItemIntegObj": {"7001": ["0", "x"]}, "integ_prop": {"integlist": "1", "itemaddedvia": "0"},
+                    "userDisplayName": {"5001": "rahul pt"}, "typeIdVsName": {"6485": "Task"}, "nextIndex": "51",
+                    "Admin": "False", "pausedDetails": {"880001": {"totalPausedTime": "2695"}}, "status": "success"}
+_MY_TIMER_ROW = {"itemTypeImage": "1", "prefix": "I", "itemNo": "654", "ispaused": False, "ownerId": "5001", "addedVia": 0,
+                 "baseType": 0, "start_time": "1797575285762", "itemId": "7001", "sprintId": "110",
+                 "itemName": "[Admin]Last added should be show first in the list", "sprintType": 2, "timerItemId": "7001",
+                 "itemClockId": "880001", "projectId": "11"}
+
+
+def test_decodes_my_timers_in_both_real_shapes():
+    cols = list(_MY_TIMER_ROW)
+    native = {**_MY_TIMER_EXTRAS, "timerIds": ["880001"], "timer_prop": {c: str(i) for i, c in enumerate(cols)},
+              "timerJObj": {"880001": [_MY_TIMER_ROW[c] for c in cols]}}
+    readable = {**_MY_TIMER_EXTRAS, "timers": [{**_MY_TIMER_ROW, "timerId": "880001"}]}
+    for body in (native, readable):
+        (t,) = decode_timers(body)
+        assert (t.id, t.item_id, t.project_id, t.owner, t.number) == ("880001", "7001", "11", "5001", "654")
+        assert not t.paused and t.start_ms == 1797575285762 and t.paused_ms == 2695
+        assert t.elapsed(1797575285762 + 600_000) == 600_000 - 2695
+    # none running: Zoho sends no table and no list
+    assert decode_timers({"Admin": "False", "status": "success"}) == []
+
+
 # ------------------------------------------------------------------ a pretend Zoho
 
 
@@ -105,6 +129,8 @@ class Zoho:
         self.stop_message = "Timer stopped"
         self.tokens = 0
         self.statuses: dict[str, str] = {"7001": "101", "7002": "100", "7003": "102", "7004": "103", "7005": "100"}
+        self.due: dict[str, int] = {}
+        self.new_logs: dict[str, list] = {}  # logs Zoho wrote after a timer stop
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -142,30 +168,43 @@ class Zoho:
         p = f"/team/{T}"
         if path == "/teams/":
             return {"status": "success", "portals": [{"zsoid": T, "orgName": "codesap"}], "myTeamId": T}
-        if path == f"{p}/projects/":
-            return {**_tbl("project", ["projName", "backlogId"], {"11": ["Storefront", "119"], "12": ["Admin panel", "129"]}),
+        if path == f"{p}/projects/":  # like the real list: no backlog id in it
+            return {**_tbl("project", ["projName", "projNo"], {"11": ["Storefront", "38"], "12": ["Admin panel", "42"]}),
                     "prefixObj": {"11": "SF", "12": "AP"}}
+        if q.get("action") == "getbacklog":
+            return {"status": "success", "backlogId": {"11": "119", "12": "129"}[path.rstrip("/").split("/")[-1]]}
         if path.endswith("/users/"):
             return {**_tbl("user", ["displayName", "emailId", "iamUserId"],
                            {ME: ["rahul pt", "me@example.com", ZUID], MATE: ["Jacob Tom", "j@example.com", "95002"]}),
                     "zsuserIdvsZUID": {ME: ZUID}}
-        if path.endswith("/itemstatus/"):
-            return _tbl("status", ["statusName", "statusType", "sortOrder"],
-                        {"100": ["To do", 0, 1], "103": ["QA Review", 2, 2], "101": ["In progress", 2, 3], "102": ["Done", 1, 4]})
+        if path.endswith("/itemstatus/"):  # the rows come in no particular order; `statusIds` is the workflow's
+            return {**_tbl("status", ["statusName", "statusType"],
+                           {"101": ["In progress", 2], "100": ["To do", 0], "103": ["QA Review", 2], "102": ["Done", 1]}),
+                    "statusIds": ["100", "103", "101", "102"]}
         if path.endswith("/priority/"):
-            return _tbl("priority", ["priorityName"], {"400": ["High"], "401": ["Low"], "402": ["None"]})
+            return _tbl("projPriority", ["priorityName"], {"400": ["High"], "401": ["Low"], "402": ["None"]})
+        if path.endswith("/itemtype/"):
+            return _tbl("projItemType", ["itemTypeName", "prefix"], {"300": ["Bug", "I"], "301": ["Task", "I"]})
+        if "/sprints/" in path and "/item/" in path and q.get("action") == "details":
+            item = path.rstrip("/").split("/")[-1]
+            return {**_tbl("item", ["itemName", "itemNo", "statusId", "description", "createdTime", "createdBy", "ownerId",
+                                    "endDate", "startDate", "points"],
+                           {item: ["x", "1", self.statuses[item],
+                                   "<div>Steps to reproduce<br/>1. Open the cart &amp; pay</div><ul><li>fails</li></ul>",
+                                   "2026-12-11T06:08:55.077Z", MATE, [ME], self.due.get(item, -1), -1, 0]}),
+                    "userDisplayName": {ME: "rahul pt", MATE: "Jacob Tom"}}
         if path.endswith("/sprints/"):
             assert q["type"] == "[1,2]"
             return _tbl("sprint", ["sprintName"], {"110": ["Sprint 2"]} if "/projects/11/" in path else {})
         if path.endswith("/item/") and "/sprints/" in path:
             assert json.loads(q["filter"])["I-owner"] == [ME] and q["subitem"] == "true"
-            cols = ["itemName", "itemNo", "statusId", "projPriorityId", "ownerId"]
+            cols = ["itemName", "itemNo", "statusId", "projPriorityId", "ownerId", "projItemTypeId"]
             rows = {
-                "110": {"7001": ["Checkout fails on saved cards", "4821", self.statuses["7001"], "400", [ME, MATE]],
-                        "7002": ["Password reset email not sent", "4835", self.statuses["7002"], "400", [ME]],
-                        "7003": ["Shipped already", "99", self.statuses["7003"], "401", [ME]],
-                        "7004": ["Waiting for QA", "4700", self.statuses["7004"], "401", [ME]]},
-                "119": {"7005": ["Update onboarding copy", "4812", self.statuses["7005"], "401", [ME]]},
+                "110": {"7001": [" Checkout fails  on saved cards", "4821", self.statuses["7001"], "400", [ME, MATE], "300"],
+                        "7002": ["Password reset email not sent", "4835", self.statuses["7002"], "400", [ME], "300"],
+                        "7003": ["Shipped already", "99", self.statuses["7003"], "401", [ME], "301"],
+                        "7004": ["Waiting for QA", "4700", self.statuses["7004"], "401", [ME], "301"]},
+                "119": {"7005": ["Update onboarding copy", "4812", self.statuses["7005"], "401", [ME], "301"]},
             }.get(path.split("/sprints/")[1].split("/")[0], {})
             return _tbl("item", cols, rows)
         if path.endswith("/timesheet/"):
@@ -174,16 +213,19 @@ class Zoho:
             rows = {"1": ["1", "7001", f"{TODAY}T18:29:59.999Z", "4980000", ME],        # 83 min today
                     "2": ["2", "7003", f"{TODAY}T18:29:59.999Z", "1800000", ME],        # 30 min on a closed ticket
                     "3": ["3", "7001", f"{TODAY}T18:29:59.999Z", "3600000", MATE],      # a teammate's
-                    "4": ["4", "7001", f"{YESTERDAY}T18:29:59.999Z", "7200000", ME]} if "/projects/11/" in path else {}
+                    "4": ["4", "7001", f"{YESTERDAY}T18:29:59.999Z", "7200000", ME],
+                    **self.new_logs} if "/projects/11/" in path else {}
             return _tbl("log", cols, rows)
         if path == f"{p}/timer/":
             if not self.timer_list:
                 return {"status": "failed", "code": 7700, "message": "Invalid CSRF Token"}
             assert q["action"] == "timer" and q["userid"] == ME
             want_paused = q["timerType"] == "1"
-            return {"status": "success", "timers": [
-                {k: v for k, v in t.items() if not k.startswith("_")} for t in self.timers.values()
-                if t["ispaused"] == want_paused and t["createdby"] == ME]}
+            mine = [t for t in self.timers.values() if t["ispaused"] == want_paused and t["createdby"] == ME]
+            if not mine:
+                return {"Admin": "False", "status": "success"}
+            return {"status": "success", "integ_prop": {"integlist": "1", "itemaddedvia": "0"}, "ItemIntegObj": {},
+                    "timers": [{k: v for k, v in t.items() if not k.startswith("_")} for t in mine]}
         if path.endswith("/timer/") and q.get("action") == "itemtimer":
             ids = json.loads(q["itemIdArr"])
             rows = {tid: [tid, t["starttime"], t["ispaused"], t["createdby"], t["_item"]]
@@ -280,9 +322,9 @@ async def test_a_dead_sign_in_is_an_auth_error(tmp_path):
 
 async def test_background_calls_are_spaced_but_button_presses_are_not(w):
     start = w.clock["mono"]
-    for _ in range(12):
+    for _ in range(16):
         await w.api.teams()
-    assert w.clock["mono"] - start >= 15  # past the first eight, one every five seconds
+    assert 19 <= w.clock["mono"] - start <= 21  # past the first ten, one every 3.3 seconds
     before = w.clock["mono"]
     await w.api.call("GET", "/teams/", user=True)
     assert w.clock["mono"] == before
@@ -308,9 +350,13 @@ async def test_sweep_lists_my_open_tickets_with_todays_time(w):
     assert d["other_today_min"] == 30  # logged on the ticket that's closed now
     assert d["tickets"][0]["key"] == "#4821"  # worked on today: first
     assert d["timer"] is None
+    assert (t["#4821"]["title"], t["#4821"]["status_name"], t["#4821"]["type"], t["#4821"]["sprint"]) == \
+        ("Checkout fails on saved cards", "In progress", "Bug", "Sprint 2")
+    assert (t["#4812"]["status_name"], t["#4812"]["type"], t["#4812"]["sprint"]) == ("To do", "Task", "Backlog")
+    assert d["syncing"] is None and d["synced_at"] == NOW
     # kept for the next start
     cached = w.c.store.get(zc.CACHE_KEY)
-    assert {x["key"] for x in cached["tickets"]} == set(t) and cached["projects"] == ["11"]
+    assert {x["number"] for x in cached["items"]} == {"4821", "4835", "4812"} and cached["v"] == 2
 
 
 async def test_skip_statuses_can_be_emptied(tmp_path):
@@ -372,6 +418,38 @@ async def test_pause_resume_and_stop(w):
     assert w.data()["timer"] is None and not w.zoho.timers
     with pytest.raises(ActionError):
         await w.c._stop({}, _noop)
+    await _settle()
+
+
+async def test_a_stopped_timers_time_is_counted_once(w):
+    await w.c.sweep()
+    w.zoho.add_timer("7001", 4821)
+    await w.c.refresh_timer()
+    await w.c._stop({}, _noop)  # 42 min, on a ticket that has 83 min from earlier today
+    assert w.sent("POST", "/item/7001/timer/880001/") == [{"action": "stop", "time": str(NOW), "forcestop": "false"}]
+    assert not [c for c in w.zoho.calls if c[0] == "POST" and "/timesheet/" in c[1]]  # the agent adds no log of its own
+    assert w.tickets()["#4821"]["today_min"] == 125
+    await w.c._read_logs("11")  # Zoho hasn't written its log yet: no dip
+    w.c._publish()
+    assert w.tickets()["#4821"]["today_min"] == 125
+    w.zoho.new_logs["9"] = ["9", "7001", f"{TODAY}T18:29:59.999Z", str(42 * 60_000), ME]
+    await w.c._read_logs("11")  # now it has: the same 42 min, not counted twice
+    w.c._publish()
+    assert w.tickets()["#4821"]["today_min"] == 125 and not w.c.just_logged
+    await _settle()
+
+
+async def test_time_stopped_on_a_ticket_outside_the_list_is_not_doubled_either(w):
+    await w.c.sweep()
+    w.zoho.add_timer("7004", 4700)  # the QA Review ticket: mine, but off the page
+    w.zoho.timers["880001"].update(itemId="7004", projectId="11")
+    await w.c.refresh_timer()
+    assert (await w.c._stop({}, _noop))["message"] == "Logged 42m to #4700"
+    assert w.data()["other_today_min"] == 30 + 42
+    w.zoho.new_logs["9"] = ["9", "7004", f"{TODAY}T18:29:59.999Z", str(42 * 60_000), ME]
+    await w.c._read_logs("11")
+    w.c._publish()
+    assert w.data()["other_today_min"] == 30 + 42 and not w.c.just_logged
     await _settle()
 
 
@@ -444,10 +522,40 @@ async def test_restart_shows_the_last_ticket_list_at_once(w, tmp_path):
     again = ZohoCollector(w.c.store, w.c.cfg, CsapCfg(), http=w.http, api=w.api, now=lambda: NOW)
     hub = Hub()
     again.hub = hub
+    w.zoho.calls.clear()
     await again.setup()
     d = json.loads(hub.latest["zoho"])["data"]
     assert d["status"] == "ok" and {t["key"] for t in d["tickets"]} == {"#4821", "#4835", "#4812"}
-    assert d["timer"] is None and all(t["today_min"] == 0 for t in d["tickets"])
+    assert d["timer"] is None and d["synced_at"] == NOW
+    first = next(t for t in d["tickets"] if t["key"] == "#4821")
+    assert first["today_min"] == 83 and d["other_today_min"] == 30  # today's logs are remembered too
+    assert (first["status_name"], first["sprint"], first["project"]) == ("In progress", "Sprint 2", "Storefront")
+    assert not w.zoho.calls  # all from the Store
+    # the page works at once: a ticket opens and a timer starts before Zoho has been read again
+    assert (await again._ticket({"id": "7002"}, _noop))["statuses"][1]["name"] == "In progress"
+    assert (await again._start({"id": "7002"}, _noop))["message"] == "Timer started on #4835"
+    assert [t["id"] for t in json.loads(hub.latest["zoho"])["data"]["tickets"]].count("7002") == 1
+    # the first read after a restart is the quick one: my projects only, statuses not asked for again
+    assert again._sweeps % zc.FULL_EVERY != 0
+    w.zoho.statuses["7005"] = "102"  # closed meanwhile
+    w.zoho.calls.clear()
+    await again.sweep(full=False)
+    paths = [path for _m, path, _p in w.zoho.calls]
+    assert not any(p.endswith(("/itemstatus/", "/priority/", "/itemtype/")) or "/projects/12/" in p for p in paths)
+    assert {t["key"] for t in json.loads(hub.latest["zoho"])["data"]["tickets"]} == {"#4821", "#4835"}
+    # statuses older than a day are read again
+    again.meta["11"].at -= zc.META_S + 1
+    w.zoho.calls.clear()
+    await again.sweep(full=False)
+    assert any(path.endswith("/itemstatus/") for _m, path, _p in w.zoho.calls)
+    # a cache from before backlogs were read: shown, but everything is read again, all projects
+    old = json.loads(json.dumps(w.c.store.get(zc.CACHE_KEY)))
+    for m in old["meta"].values():
+        del m["backlog"]
+    fresh = ZohoCollector(w.c.store, w.c.cfg, CsapCfg(), http=w.http, api=w.api, now=lambda: NOW)
+    assert fresh._restore(old) is True and fresh._sweeps == 0 and all(m.at == 0 for m in fresh.meta.values())
+    # an old or broken cache is ignored
+    assert again._restore({"tickets": []}) is False and again._restore({"v": 2, "projects": "x"}) is False
 
 
 # ------------------------------------------------------------------ signing in
@@ -480,3 +588,85 @@ async def test_zoho_login_saves_the_connection_and_check_reads_it(tmp_path, monk
     assert "In progress (1)" in out and "To do (2)" in out and "#4821" in out
     assert "Timer: running at 10m on #4821" in out and "Nothing was changed" in out
     assert not [c for c in zoho.calls if c[0] != "GET"]  # the check only reads
+
+
+# ------------------------------------------------------------------ reading and changing a ticket
+
+
+async def test_the_page_is_told_what_is_being_read(w):
+    seen = []
+    publish = w.hub.publish
+    w.hub.publish = lambda topic, data: (seen.append(getattr(data, "syncing", None)), publish(topic, data))[1]
+    await w.c.sweep()
+    assert seen[0] == "your projects" and "Storefront" in seen and "Admin panel" in seen and seen[-1] is None
+
+
+async def test_the_quick_sweep_reads_only_projects_i_have_tickets_in(w):
+    await w.c.sweep()
+    w.zoho.calls.clear()
+    await w.c.sweep(full=False)
+    paths = [path for _m, path, _p in w.zoho.calls]
+    assert any("/projects/11/" in p for p in paths) and not any("/projects/12/" in p for p in paths)
+    assert not any(p.endswith(("/itemstatus/", "/priority/", "/itemtype/", "/projects/")) for p in paths)  # kept for a day
+    assert any(p.endswith("/sprints/119/item/") for p in paths)  # the backlog is read every time
+
+
+async def test_opening_a_ticket_reads_it_in_full(w):
+    await w.c.sweep()
+    w.zoho.due["7002"] = NOW
+    d = await w.c._ticket({"id": "7002"}, _noop)
+    assert d["description"] == "Steps to reproduce\n1. Open the cart & pay\n• fails"
+    assert (d["created_by"], d["owners"], d["priority"], d["due"], d["start"], d["points"]) == \
+        ("Jacob Tom", ["rahul pt"], "High", TODAY, None, None)
+    assert [(x["name"], x["kind"]) for x in d["statuses"]] == \
+        [("To do", "todo"), ("In progress", "progress"), ("QA Review", "progress"), ("Done", "done")]
+    assert d["status_id"] == "100" and d["can_change"] is True
+    assert w.tickets()["#4835"]["due"] == TODAY  # the list learns the due date too
+    with pytest.raises(ActionError):
+        await w.c._ticket({"id": "nope"}, _noop)
+
+
+async def test_opening_a_ticket_notices_a_status_changed_on_the_website(w):
+    await w.c.sweep()
+    w.zoho.statuses["7002"] = "102"  # someone closed it in Zoho
+    d = await w.c._ticket({"id": "7002"}, _noop)
+    assert d["status_id"] == "102" and "#4835" not in w.tickets()
+
+
+async def test_changing_the_status(w):
+    await w.c.sweep()
+    r = await w.c._status({"id": "7002", "status_id": "101"}, _noop)
+    assert r == {"message": "#4835 moved to In progress", "gone": False}
+    assert w.sent("POST", "/sprints/110/item/7002/") == [{"statusid": "101"}]
+    assert (w.tickets()["#4835"]["status"], w.tickets()["#4835"]["status_name"]) == ("progress", "In progress")
+    assert (await w.c._status({"id": "7002", "status_id": "101"}, _noop))["message"] == "#4835 is already in In progress"
+    # QA Review and Done both take it off the page
+    assert (await w.c._status({"id": "7002", "status_id": "103"}, _noop)) == {"message": "#4835 moved to QA Review", "gone": True}
+    assert "#4835" not in w.tickets()
+    assert (await w.c._status({"id": "7005", "status_id": "102"}, _noop))["gone"] is True
+    with pytest.raises(ActionError) as e:
+        await w.c._status({"id": "7001", "status_id": "999"}, _noop)
+    assert "workflow" in e.value.message
+
+
+async def test_a_ticket_with_the_timer_on_it_cannot_be_closed(w):
+    await w.c.sweep()
+    w.zoho.add_timer("7001", 4821)
+    await w.c.refresh_timer()
+    with pytest.raises(ActionError) as e:
+        await w.c._status({"id": "7001", "status_id": "102"}, _noop)
+    assert e.value.message == "Stop the timer on this ticket first"
+    assert not w.sent("POST", "/sprints/110/item/7001/")
+
+
+async def test_sync_now_and_read_only_phones(tmp_path, w):
+    assert (await w.c._sync({}, _noop))["message"] == "Syncing with Zoho"
+    assert w.c._sync_now.is_set() and w.c._kick.is_set()
+    w.c.syncing = "Storefront"
+    assert (await w.c._sync({}, _noop))["message"] == "Already syncing"
+    locked = World(tmp_path / "ro", timer_control=False)
+    await locked.c.sweep()
+    assert (await locked.c._ticket({"id": "7002"}, _noop))["can_change"] is False  # reading is fine
+    with pytest.raises(ActionError) as e:
+        await locked.c._status({"id": "7002", "status_id": "101"}, _noop)
+    assert e.value.code == "forbidden"

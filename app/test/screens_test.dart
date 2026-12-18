@@ -58,6 +58,23 @@ class FakeAgent extends AgentController {
       });
     }
     if (action == 'pet.game.start') return const ActionResult(true, result: {'round': 'shot', 'seconds': 30});
+    if (action == 'zoho.ticket') {
+      // TAPTEXT=<a ticket's title> with PAGE=zoho: the open ticket
+      return const ActionResult(true, result: {
+        'status_id': 's2', 'can_change': true,
+        'statuses': [
+          {'id': 's1', 'name': 'To do', 'kind': 'todo'},
+          {'id': 's2', 'name': 'In progress', 'kind': 'progress'},
+          {'id': 's3', 'name': 'QA Review', 'kind': 'progress'},
+          {'id': 's4', 'name': 'Done', 'kind': 'done'},
+        ],
+        'description': 'Export orders to CSV.\n\nSteps to reproduce\n1. Sign in as an admin\n2. Open Orders and filter by '
+            'last month\n3. Press Export\n\nExpected: a CSV with every order in the filter, one row per order line.\n'
+            'Actual: the file stops at 500 rows and the totals column is empty.',
+        'created_at': 1797000000000, 'created_by': 'Maya Chen', 'owners': ['rahul pt', 'Jonas Weber'],
+        'priority': 'Medium', 'due': '2026-12-21', 'points': 3,
+      });
+    }
     if (action == 'pet.game.finish') {
       final score = ((params['score'] as num?) ?? 0).toInt();
       return ActionResult(true, result: {'coins': (score ~/ 2).clamp(0, 10), 'score': score, 'best': 18, 'new_best': false,

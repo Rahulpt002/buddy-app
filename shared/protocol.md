@@ -103,7 +103,7 @@ Pages render a setup/empty state for anything other than `ok`.
 | `github` | every 15 min | GitHub GraphQL (cached) |
 | `shortcuts` | on change (mic/sound mute, volume) + every 5 s | OS audio APIs |
 | `calendar` | every 15 min | optional ICS URL (device calendar is read on the phone) |
-| `zoho` | on change (timer started / paused / stopped, tickets or logged time changed) + every minute | Zoho Sprints (my running timer every minute, today's logs every 5 min, a sweep of every project's tickets every 30 min) and CSAP Suite attendance (every minute). Only while a screen subscribes |
+| `zoho` | on change (timer started / paused / stopped, tickets or logged time changed, a sync starting / moving on / ending) + every minute | Zoho Sprints (my running timer every minute, today's logs every 5 min, the tickets of the projects I have some in every 10 min, every project once an hour) and CSAP Suite attendance (every minute). Only while a screen subscribes |
 | `media.beat` | ~2 / s while subscribed (the phone's Music tab) | CoreAudio process tap on Spotify / Apple Music + beat tracking, in a Swift helper on the Mac |
 | `pet` | on every change (needs re-checked every 5 s, published when a rounded value or the mood changes, at least once a minute) | the agent's own store (the desk cat) |
 
@@ -240,9 +240,11 @@ The Liquid theme's Zoho page (in Calendar's place) and its card on Home.
 ```json
 {"status":"ok","check_in":1763500000000,"office_ms":17100000,"office_at":1763519380000,"office_in":true,
  "target_min":480,"shift_min":480,"break_min":38,"other_today_min":30,
+ "syncing":"ASSAT Web & App","synced_at":1763519000000,
  "timer":{"ticket_id":"4821","running":true,"elapsed_ms":2537000,"at":1763519380000},
  "tickets":[{"id":"4821","key":"#4821","title":"Checkout fails on saved cards","project":"Storefront",
-             "priority":"high"|"medium"|"low"|null,"status":"todo"|"progress","due":"2026-11-20",
+             "priority":"high"|"medium"|"low"|null,"status":"todo"|"progress","status_name":"In progress",
+             "type":"Bug","sprint":"Sprint 2","due":"2026-11-20",
              "est_min":360,"logged_min":205,"today_min":83,"color":"#FFD36E"}],
  "blocks":[{"start":1763501000000,"end":1763505800000,"ticket_id":"4798"}]}
 ```
@@ -261,6 +263,10 @@ The Liquid theme's Zoho page (in Calendar's place) and its card on Home.
   every project's upcoming and active sprints and its backlog. `key` is `#<item number>`,
   `logged_min` equals `today_min` (Zoho has no cheap all-time total), `est_min` is null.
   A timer on a ticket that isn't in the list still shows, as an extra `progress` ticket.
+- `syncing` is what the agent is reading from Zoho right now (a project's name, or "your
+  projects"), null when idle; `synced_at` is when the ticket list was last read in full. Screens
+  show both. `status_name` is Zoho's own name for the status, `sprint` the sprint's name or
+  "Backlog".
 - `unconfigured` until `deskpanel-agent zoho-login` or `csap-login` has run (either alone works:
   the other half is just empty); `error` when the Zoho sign-in stops working.
 - `id` is opaque (it's what `zoho.start` takes); `key` is what people call the ticket. `due` is a
@@ -331,6 +337,9 @@ Client times out after 10 s (speedtest: 90 s).
 | `zoho.start` | `id` (a ticket's `id`) | starts Zoho's own timer on that ticket and moves it to In progress; the timer shown on another ticket is stopped first, and Zoho logs its time (nothing under a minute). On the ticket the timer is already on, it's `zoho.toggle`. → `{"message": "Logged 42m to #4821. Timer started on #4835"}` (the app shows `message`) |
 | `zoho.toggle` | – | pauses / resumes the timer → `{"message": "Timer paused"}`; `bad_request` with no timer |
 | `zoho.stop` | – | stops the timer and logs its time to its ticket → `{"message": "Logged 42m to #4821"}`; `bad_request` with no timer |
+| `zoho.ticket` | `id` | reads the ticket from Zoho now → `{"description": plain text, "status_id", "statuses": [{"id","name","kind":"todo"\|"progress"\|"done"}] (the project's workflow, in order), "priority", "created_at", "created_by", "owners": [names], "start", "due", "points", "can_change"}`. A status changed on the website since the last sync is picked up (and the topic updated) |
+| `zoho.status` | `id`, `status_id` (one of `zoho.ticket`'s `statuses`) | moves the ticket → `{"message": "#654 moved to QA Review", "gone": true}`; `gone` = it has left the lists (done, or a skipped status). `bad_request` "Stop the timer on this ticket first" for a done status while its timer is on |
+| `zoho.sync` | – | reads every project's tickets, the timer and today's logs now → `{"message": "Syncing with Zoho"}`; progress shows in the topic's `syncing` |
 | `pet.feed` | – | puts a food bowl out → `{"bowl": id}` (the existing one if already out) |
 | `pet.treat` | – | drops a treat → `{"treat": id}`; `busy` with 5 already out |
 | `pet.ate` | `bowl` \| `treat` (id) | a screen's cat ate it → `{"applied": bool}` (false if already eaten) |

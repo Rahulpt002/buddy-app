@@ -587,6 +587,9 @@ class ZohoTicket {
         project = j['project'] as String?,
         priority = j['priority'] as String?,
         inProgress = j['status'] == 'progress',
+        statusName = j['status_name'] as String?,
+        type = j['type'] as String?,
+        sprint = j['sprint'] as String?,
         due = j['due'] == null ? null : DateTime.tryParse(j['due'] as String),
         estMin = _i(j['est_min']),
         loggedMin = _i(j['logged_min']) ?? 0,
@@ -600,10 +603,50 @@ class ZohoTicket {
   final String? priority;
   final bool inProgress;
 
+  /// What Zoho calls its status ("To do"), its kind (Story, Task, Bug) and the sprint it's in.
+  final String? statusName, type, sprint;
+
   /// Local date, no time of day.
   final DateTime? due;
   final int? estMin;
   final int loggedMin, todayMin;
+}
+
+/// A status a ticket can be moved to (`zoho.ticket` → `statuses`), in the workflow's order.
+class ZohoStatus {
+  ZohoStatus(Json j)
+      : id = j['id'] as String,
+        name = (j['name'] as String?) ?? '',
+        kind = (j['kind'] as String?) ?? 'todo';
+  final String id, name;
+
+  /// todo / progress / done.
+  final String kind;
+}
+
+/// A ticket in full, read from Zoho when it's opened (the answer to `zoho.ticket`).
+class ZohoTicketDetail {
+  ZohoTicketDetail(Json j)
+      : description = (j['description'] as String?) ?? '',
+        statusId = j['status_id'] as String?,
+        statuses = _list(j['statuses'], ZohoStatus.new),
+        createdAt = _ts(j['created_at']),
+        createdBy = j['created_by'] as String?,
+        owners = ((j['owners'] as List?) ?? const []).whereType<String>().toList(growable: false),
+        priority = j['priority'] as String?,
+        start = j['start'] is String ? DateTime.tryParse(j['start'] as String) : null,
+        due = j['due'] is String ? DateTime.tryParse(j['due'] as String) : null,
+        points = _d(j['points']),
+        canChange = (j['can_change'] as bool?) ?? true;
+  final String description;
+  final String? statusId, createdBy, priority;
+  final List<ZohoStatus> statuses;
+  final DateTime? createdAt, start, due;
+  final List<String> owners;
+  final double? points;
+
+  /// False when the laptop keeps the phone read-only.
+  final bool canChange;
 }
 
 /// The timer running (or paused) on a ticket.
@@ -639,6 +682,8 @@ class ZohoData implements TopicData {
         shiftMin = _i(j['shift_min']) ?? 540,
         breakMin = _i(j['break_min']) ?? 0,
         otherTodayMin = _i(j['other_today_min']) ?? 0,
+        syncing = j['syncing'] as String?,
+        syncedAt = _ts(j['synced_at']),
         timer = j['timer'] == null ? null : ZohoTimer(j['timer'] as Json),
         tickets = _list(j['tickets'], ZohoTicket.new);
   @override
@@ -663,6 +708,11 @@ class ZohoData implements TopicData {
 
   /// Logged today on tickets that aren't in [tickets] (ones closed since).
   final int otherTodayMin;
+
+  /// What the laptop is reading from Zoho right now (a project's name), null when idle; and when
+  /// the ticket list was last read in full.
+  final String? syncing;
+  final DateTime? syncedAt;
   final ZohoTimer? timer;
   final List<ZohoTicket> tickets;
 

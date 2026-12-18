@@ -96,3 +96,18 @@ async def test_real_agent_says_zoho_is_not_connected(tmp_path):
     data = json.loads(hub.latest["zoho"])["data"]
     assert data["status"] == "unconfigured" and "zoho-login" in data["message"] and "csap-login" in data["message"]
     await hub.stop()
+
+
+async def test_mock_ticket_details_status_and_sync(p):
+    d = await p._zoho_ticket({"id": "4835"}, _noop)
+    assert d["status_id"] == "s1" and [x["name"] for x in d["statuses"]] == ["To do", "In progress", "QA Review", "Done"]
+    assert "Steps to reproduce" in d["description"]
+    assert (await p._zoho_status({"id": "4835", "status_id": "s2"}, _noop)) == {"message": "#4835 moved to In progress", "gone": False}
+    assert next(t for t in _zoho(p.hub).tickets if t.id == "4835").status_name == "In progress"
+    with pytest.raises(ActionError):  # the timer is on #4821
+        await p._zoho_status({"id": "4821", "status_id": "s4"}, _noop)
+    assert (await p._zoho_status({"id": "4835", "status_id": "s4"}, _noop))["gone"] is True
+    assert all(t.id != "4835" for t in _zoho(p.hub).tickets)
+    assert (await p._zoho_sync({}, _noop))["message"] == "Syncing with Zoho"
+    assert (await p._zoho_sync({}, _noop))["message"] == "Already syncing"
+    p._zoho_sync_task.cancel()

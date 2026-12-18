@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import html
 import json
 import logging
 import re
@@ -188,6 +189,18 @@ def has_more(body: dict) -> bool:
     return truthy(body.get("hasNext")) or truthy(body.get("next"))
 
 
+def plain_text(v: Any, limit: int = 6000) -> str:
+    """Zoho's rich-text description as plain text: line breaks kept, tags and entities gone."""
+    if not isinstance(v, str):
+        return ""
+    s = re.sub(r"(?i)<\s*(br\s*/?|/div|/p|/li|/h[1-6]|/tr)\s*>", "\n", v)
+    s = re.sub(r"(?i)<\s*li[^>]*>", "• ", s)
+    s = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
+    lines = [" ".join(l.split()) for l in s.splitlines()]
+    s = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return s if len(s) <= limit else s[:limit].rstrip() + "…"
+
+
 def log_date(v: Any) -> str | None:
     """A log's day as YYYY-MM-DD. Zoho sends the end of the business day in UTC
     ("2026-12-18T18:29:59.999Z" is 23:59 IST on the 18th), so a date string's first ten characters
@@ -243,6 +256,7 @@ class Item:
     name: str
     status_id: str | None = None
     priority_id: str | None = None
+    type_id: str | None = None
     owners: tuple[str, ...] = ()
     due: str | None = None  # local date, if the listing carries one
 
@@ -322,7 +336,12 @@ def decode_timers(body: Any, project_id: str | None = None) -> list[Timer]:
     if not isinstance(body, dict):
         return []
     details = body.get("pausedDetails") if isinstance(body.get("pausedDetails"), dict) else {}
-    rows = table(body, "timer") if any(k.endswith("_prop") for k in body) else (_timer_rows(body) or [])
+    # The timer table when it's there; else the readable rows. Other tables ride along in the
+    # same answer (`integ_prop`), so "has some table" doesn't mean "has the timer table".
+    if isinstance(body.get("timer_prop"), dict):
+        rows = table(body, "timer")
+    else:
+        rows = _timer_rows(body) or table(body, "timer")
     return [t for r in rows if (t := _timer(r, details, project_id)) is not None]
 
 
@@ -365,11 +384,12 @@ def _classify(status: int, body: Any) -> ZohoError:
 
 
 class Sprints:
-    """One signed-in user's Zoho Sprints. Background reads are spaced out (Zoho allows 30 calls a
-    minute, and the CSAP timer app on the phone shares that); `user=True` calls go at once."""
+    """One signed-in user's Zoho Sprints. Background reads are spaced out: Zoho allows 30 calls a
+    minute, shared with the CSAP timer app on the phone, so this takes at most 18 of them (the
+    first ten at once). `user=True` calls go at once."""
 
     def __init__(self, http: httpx.AsyncClient, client_id: str, client_secret: str, refresh_token: str, *,
-                 per_minute: float = 12, burst: int = 8,
+                 per_minute: float = 18, burst: int = 10,
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                  clock: Callable[[], float] = time.monotonic):
         self.http = http
@@ -515,11 +535,18 @@ class Sprints:
 
     # -- tickets
 
-    async def sprint_ids(self, team: str, project: str) -> list[str]:
-        """Upcoming and active sprints (the backlog is the project's own `backlog_id`)."""
-        out = []
+    async def backlog_id(self, team: str, project: str) -> str | None:
+        """The project's backlog: the container its unscheduled items are in. (The project list
+        doesn't carry it; this call does.)"""
+        body = await self.call("GET", f"/team/{team}/projects/{project}/", {"action": "getbacklog"})
+        return zid(body.get("backlogId"))
+
+    async def sprints(self, team: str, project: str) -> dict[str, str]:
+        """Upcoming and active sprints, id → name (the backlog is separate: `backlog_id`)."""
+        out: dict[str, str] = {}
         for body in await self.pages(f"/team/{team}/projects/{project}/sprints/", {"action": "data", "type": [1, 2]}):
-            out += [s for row in table(body, "sprint") if (s := zid(row["__id"])) is not None]
+            out.update({s: str(pick(row, "sprintName", "name") or "") for row in table(body, "sprint")
+                        if (s := zid(row["__id"])) is not None})
         return out
 
     async def statuses(self, team: str, project: str) -> dict[str, tuple[str, int, int]]:
@@ -530,10 +557,18 @@ class Sprints:
                 sid, kind = zid(row["__id"]), pick(row, "statusType")
                 if sid is None or str(kind) not in ("0", "1", "2"):
                     continue
+                # the workflow's order is the top-level `statusIds` list
+                ids = [zid(v) for v in body.get("statusIds") or []] if isinstance(body.get("statusIds"), list) else []
                 order = pick(row, "sortOrder", "sequence", "order")
-                out[sid] = (str(pick(row, "statusName", "name") or ""), int(kind),
-                            int(order) if str(order).isdigit() else len(out))
+                out[sid] = (str(pick(row, "statusName", "name") or "").strip(), int(kind),
+                            ids.index(sid) if sid in ids else int(order) if str(order).isdigit() else len(out))
         return out
+
+    async def item_types(self, team: str, project: str) -> dict[str, str]:
+        """Item type id → name (Story, Task, Bug…)."""
+        body = await self.call("GET", f"/team/{team}/projects/{project}/itemtype/", {"action": "data"})
+        return {t: str(pick(row, "itemTypeName", "name") or "") for row in table(body, "projItemType")
+                if (t := zid(row["__id"])) is not None}
 
     async def priorities(self, team: str, project: str) -> dict[str, str]:
         body = await self.call("GET", f"/team/{team}/projects/{project}/priority/", {"action": "data"})
@@ -561,11 +596,39 @@ class Sprints:
                 due = to_ms(pick(row, "endDate", "itemEndDate", "dueDate"))
                 out.append(Item(
                     id=iid, project_id=project, container_id=zid(pick(row, "sprintId")) or container,
-                    number=str(pick(row, "itemNo") or ""), name=str(pick(row, "itemName", "name") or ""),
+                    number=str(pick(row, "itemNo") or "").strip(),
+                    name=" ".join(str(pick(row, "itemName", "name") or "").split()),  # Zoho keeps stray spaces
                     status_id=zid(pick(row, "statusId")), priority_id=zid(pick(row, "projPriorityId")),
+                    type_id=zid(pick(row, "projItemTypeId")),
                     owners=tuple(o for v in owners if (o := zid(v)) is not None),
                     due=None if due is None else dt.datetime.fromtimestamp(due / 1000).date().isoformat()))
         return out
+
+    async def item_details(self, team: str, item: Item) -> dict[str, Any]:
+        """One item in full: its description as plain text, who made it and who has it, dates."""
+        body = await self.call(
+            "GET", f"/team/{team}/projects/{item.project_id}/sprints/{item.container_id}/item/{item.id}/",
+            {"action": "details"}, user=True)
+        row = next((r for r in table(body, "item") if zid(r["__id"]) == item.id), None) or {}
+        names = body.get("userDisplayName") if isinstance(body.get("userDisplayName"), dict) else {}
+        owners = pick(row, "ownerId")
+        owners = owners if isinstance(owners, list) else [owners]
+
+        def day(v: Any) -> str | None:
+            ms = to_ms(v)
+            return None if ms is None else dt.datetime.fromtimestamp(ms / 1000).date().isoformat()
+
+        points = pick(row, "points", "storyPoints")
+        return {
+            "description": plain_text(pick(row, "description", "itemDescription")),
+            "created_at": to_ms(pick(row, "createdTime")),
+            "created_by": names.get(str(pick(row, "createdBy"))),
+            "owners": [str(names[str(o)]) for o in owners if str(o) in names],
+            "start": day(pick(row, "startDate", "itemStartDate")),
+            "due": day(pick(row, "endDate", "itemEndDate")),
+            "points": points if isinstance(points, (int, float)) and not isinstance(points, bool) and points > 0 else None,
+            "status_id": zid(pick(row, "statusId")),
+        }
 
     async def set_status(self, team: str, item: Item, status_id: str) -> None:
         # never an `action` here: on this URL `action=clone` copies the item
@@ -598,12 +661,12 @@ class Sprints:
     # -- the timer (undocumented endpoints: see the module docstring)
 
     async def my_timers(self, team: str, user_id: str, paused: bool) -> list[Timer]:
-        """My running (or paused) timers across every project."""
+        """My running (or paused) timers across every project. Each row carries the timer, its
+        item, project and sprint, the start time and whether it's paused."""
         body = await self.call(
             "GET", f"/team/{team}/timer/",
             {"action": "timer", "timerType": 1 if paused else 0, "initialFetch": False, "index": 1, "range": 50,
-             "userid": user_id},
-            headers={"X-ZA-CONVERT-RESPONSE": "true"})  # asks for readable rows instead of a table
+             "userid": user_id})
         return decode_timers(body)
 
     async def item_timers(self, team: str, project: str, item_ids: list[str], *, user: bool = False) -> list[Timer]:

@@ -180,6 +180,8 @@ class DemoSource {
         return _askAnswer(params);
       case 'zoho.start' || 'zoho.toggle' || 'zoho.stop':
         return _zoho(action, params, now);
+      case 'zoho.ticket' || 'zoho.status' || 'zoho.sync':
+        return _zohoTicket(action, params, now);
       case final a when a.startsWith('pet.'):
         try {
           return ActionResult(true, result: _pet(action, params, now));
@@ -289,11 +291,71 @@ class DemoSource {
         }
         if (timer != null && timer['ticket_id'] == t['id']) return toggle();
         final (was, m) = log();
-        t['status'] = 'progress';
+        t
+          ..['status'] = 'progress'
+          ..['status_name'] = 'In progress';
         z['timer'] = {'ticket_id': t['id'], 'running': true, 'elapsed_ms': 0, 'at': now};
         final started = 'Timer started on ${t['key']}';
         return done(was == null ? started : 'Logged ${_mins(m)} to ${was['key']}. $started');
     }
+  }
+
+  static const _zohoStatuses = [
+    {'id': 's1', 'name': 'To do', 'kind': 'todo'},
+    {'id': 's2', 'name': 'In progress', 'kind': 'progress'},
+    {'id': 's3', 'name': 'QA Review', 'kind': 'progress'},
+    {'id': 's4', 'name': 'Done', 'kind': 'done'},
+  ];
+
+  /// Opening a ticket, moving it to another status, and the Sync button.
+  Future<ActionResult> _zohoTicket(String action, Map<String, dynamic> params, int now) async {
+    final z = _data['zoho'];
+    if (z == null) return const ActionResult(false, code: 'unconfigured', message: 'Zoho isn\'t set up');
+    if (action == 'zoho.sync') {
+      if (z['syncing'] != null) return const ActionResult(true, result: {'message': 'Already syncing'});
+      () async {
+        for (final what in ['your projects', 'Storefront', 'Admin panel']) {
+          store.ingest('zoho', z..['syncing'] = what);
+          await Future.delayed(const Duration(milliseconds: 800));
+        }
+        store.ingest('zoho', z..['syncing'] = null..['synced_at'] = DateTime.now().millisecondsSinceEpoch);
+      }();
+      return const ActionResult(true, result: {'message': 'Syncing with Zoho'});
+    }
+    final tickets = ((z['tickets'] as List?) ?? const []).cast<Json>();
+    final t = tickets.where((x) => x['id'] == params['id']).firstOrNull;
+    if (t == null) {
+      return const ActionResult(false, code: 'bad_request', message: 'That ticket isn\'t in your list any more');
+    }
+    await Future.delayed(const Duration(milliseconds: 400)); // the real one asks Zoho
+    if (action == 'zoho.ticket') {
+      return ActionResult(true, result: {
+        'id': t['id'], 'status_id': t['status'] == 'progress' ? 's2' : 's1', 'statuses': _zohoStatuses,
+        'description': '${t['title']}.\n\nSteps to reproduce\n1. Sign in as a customer\n2. Open ${t['project']}\n'
+            '3. Follow the usual flow\n\nExpected: it works. Actual: it doesn\'t.',
+        'created_at': now - 5 * 86400000, 'created_by': 'Maya Chen', 'owners': ['You', 'Jonas Weber'],
+        'priority': t['priority'], 'start': null, 'due': t['due'], 'points': 3, 'can_change': true,
+      });
+    }
+    final to = _zohoStatuses.where((s) => s['id'] == params['status_id']).firstOrNull;
+    if (to == null) {
+      return const ActionResult(false, code: 'bad_request', message: 'That status isn\'t in this project\'s workflow');
+    }
+    final onTimer = (z['timer'] as Json?)?['ticket_id'] == t['id'];
+    if (onTimer && to['kind'] == 'done') {
+      return const ActionResult(false, code: 'bad_request', message: 'Stop the timer on this ticket first');
+    }
+    final gone = to['id'] == 's3' || to['id'] == 's4';
+    if (gone) {
+      z['tickets'] = tickets.where((x) => x['id'] != t['id']).toList();
+      if (onTimer) z['timer'] = null;
+    } else {
+      t
+        ..['status'] = to['kind']
+        ..['status_name'] = to['name'];
+    }
+    store.ingest('zoho', z);
+    return ActionResult(true, result: {'message': '${t['key']} moved to ${to['name']}', 'gone': gone});
   }
 
   // ---------------------------------------------------------------- the desk pet
@@ -828,7 +890,7 @@ const _timeKeys = {
   'happy_until', 'last_touch', 'beg_since', // pet
   'anchor_ms', // media.beat
   'created_at', 'expires_at', // claude.ask
-  'check_in', // zoho
+  'check_in', 'synced_at', // zoho
 };
 
 /// Fixtures were captured at [generatedAt]; shift every epoch-ms timestamp so the data

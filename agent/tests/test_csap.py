@@ -2,7 +2,7 @@
 import httpx
 import pytest
 
-from deskpanel_agent.collectors.csap import CsapAuthError, fetch_attendance, parse_home
+from deskpanel_agent.collectors.csap import CsapAuthError, fetch_attendance, fetch_check_in, parse_check_in, parse_home
 
 NOW = 1_797_590_000_000  # some afternoon
 
@@ -85,3 +85,23 @@ def test_csap_login_keeps_only_the_token(monkeypatch, capsys):
     assert "Signed in as Rahul" in out and "tok123" not in out and "pw" not in out
     monkeypatch.setattr(work_login.getpass, "getpass", lambda _p: "wrong")
     assert work_login.csap_login() == 1
+
+
+async def test_first_check_in_comes_from_the_attendance_log():
+    # the home answer only has the last two punches: out for lunch, back in
+    home = {"is_currently_in": True, "total_worked_seconds": 258 * 60,
+            "punches": [_punch(10, "IN"), _punch(42, "OUT")]}
+    log = {"status": True, "today": {"date": "2026-12-18", "check_in": "09:19 AM", "check_in_iso": _iso(NOW - 300 * 60_000)}}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=log if "attendance-log" in str(req.url) else home)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert (await fetch_attendance(c, "t", NOW)).check_in == NOW - 10 * 60_000  # all the punches say
+        first = await fetch_check_in(c, "t", "2026-12-18")
+        assert first == NOW - 300 * 60_000
+        a = await fetch_attendance(c, "t", NOW, first)
+        assert a.check_in == first and a.worked_ms == 258 * 60_000 and a.break_ms == 42 * 60_000 and a.is_in
+        assert await fetch_check_in(c, "t", "2026-12-19") is None  # yesterday's log is not today's check-in
+    assert parse_check_in({"today": {"date": "2026-12-18", "check_in_iso": None}}, "2026-12-18") is None
+    assert parse_check_in("junk", "2026-12-18") is None

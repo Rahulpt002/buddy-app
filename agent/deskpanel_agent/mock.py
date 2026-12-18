@@ -92,28 +92,35 @@ class MockProvider:
             "zoho.start": self._zoho_start,
             "zoho.toggle": self._zoho_toggle,
             "zoho.stop": self._zoho_stop,
+            "zoho.ticket": self._zoho_ticket,
+            "zoho.status": self._zoho_status,
+            "zoho.sync": self._zoho_sync,
         }
         # zoho: the concept's afternoon. In at 9:12, it's now 2:35 PM, 42 min into #4821.
         day = dt.date.today()
         due = lambda days: (day + dt.timedelta(days=days)).isoformat()  # noqa: E731
         ago = lambda minutes: t0 - round(minutes * 60_000)  # noqa: E731
         self.zoho_in = ago(323)
+        prog = dict(status="progress", status_name="In progress", sprint="Sprint 14")
+        todo = dict(status="todo", status_name="To do", sprint="Sprint 14")
         self.zoho_tickets = [
-            ZohoTicket(id="4821", key="#4821", title="Checkout fails on saved cards", project="Storefront",
-                       priority="high", status="progress", due=due(0), est_min=360, logged_min=205, today_min=83, color="#FFD36E"),
-            ZohoTicket(id="4798", key="#4798", title="Export orders to CSV", project="Admin panel",
-                       priority="medium", status="progress", due=due(3), est_min=240, logged_min=160, today_min=80, color="#9CF3FF"),
-            ZohoTicket(id="4770", key="#4770", title="Slow search on product list", project="Storefront",
-                       priority="medium", status="progress", due=due(4), est_min=180, logged_min=65, today_min=45, color="#C9B6FF"),
-            ZohoTicket(id="4835", key="#4835", title="Password reset email not sent", project="Accounts",
-                       priority="high", status="todo", due=due(0), est_min=120, color="#FF9EC4"),
-            ZohoTicket(id="4829", key="#4829", title="Add GST field to invoice", project="Billing",
-                       priority="medium", status="todo", due=due(3), est_min=180, color="#8CFFB0"),
-            ZohoTicket(id="4812", key="#4812", title="Update onboarding copy", project="Website",
-                       priority="low", status="todo", due=due(5), est_min=60, color="#FFB37A"),
-            ZohoTicket(id="4807", key="#4807", title="Dark mode for reports", project="Admin panel",
-                       priority="low", status="todo", due=due(9), est_min=300, color="#B8C4FF"),
+            ZohoTicket(id="4821", key="#4821", title="Checkout fails on saved cards", project="Storefront", type="Bug",
+                       priority="high", due=due(0), est_min=360, logged_min=205, today_min=83, color="#FFD36E", **prog),
+            ZohoTicket(id="4798", key="#4798", title="Export orders to CSV", project="Admin panel", type="Story",
+                       priority="medium", due=due(3), est_min=240, logged_min=160, today_min=80, color="#9CF3FF", **prog),
+            ZohoTicket(id="4770", key="#4770", title="Slow search on product list", project="Storefront", type="Bug",
+                       priority="medium", due=due(4), est_min=180, logged_min=65, today_min=45, color="#C9B6FF", **prog),
+            ZohoTicket(id="4835", key="#4835", title="Password reset email not sent", project="Accounts", type="Bug",
+                       priority="high", due=due(0), est_min=120, color="#FF9EC4", **todo),
+            ZohoTicket(id="4829", key="#4829", title="Add GST field to invoice", project="Billing", type="Story",
+                       priority="medium", due=due(3), est_min=180, color="#8CFFB0", **todo),
+            ZohoTicket(id="4812", key="#4812", title="Update onboarding copy", project="Website", type="Task",
+                       priority="low", due=due(5), est_min=60, color="#FFB37A", **todo),
+            ZohoTicket(id="4807", key="#4807", title="Dark mode for reports", project="Admin panel", type="Story",
+                       priority="low", due=due(9), est_min=300, color="#B8C4FF", **{**todo, "sprint": "Backlog"}),
         ]
+        self.zoho_synced = t0 - 4 * 60_000
+        self.zoho_syncing: str | None = None
         self.zoho_blocks = [
             ZohoBlock(start=ago(315), end=ago(235), ticket_id="4798"),
             ZohoBlock(start=ago(225), end=ago(180), ticket_id="4770"),
@@ -442,9 +449,64 @@ class MockProvider:
 
     def _pub_zoho(self) -> None:
         self._pub("zoho", ZohoData(check_in=self.zoho_in, target_min=480, shift_min=540, break_min=38,
-                                   timer=self.zoho_timer, tickets=self.zoho_tickets, blocks=self.zoho_blocks))
+                                   timer=self.zoho_timer, tickets=self.zoho_tickets, blocks=self.zoho_blocks,
+                                   syncing=self.zoho_syncing, synced_at=self.zoho_synced))
 
-    def _zoho_ticket(self, tid) -> ZohoTicket | None:
+    ZOHO_STATUSES = [{"id": "s1", "name": "To do", "kind": "todo"}, {"id": "s2", "name": "In progress", "kind": "progress"},
+                     {"id": "s3", "name": "QA Review", "kind": "progress"}, {"id": "s4", "name": "Done", "kind": "done"}]
+
+    async def _zoho_ticket(self, params: dict, progress: Progress) -> dict:
+        t = self._zoho_ticket_of(params)
+        await asyncio.sleep(0.4)  # the real one asks Zoho
+        return {"id": t.id, "status_id": "s2" if t.status == "progress" else "s1", "statuses": self.ZOHO_STATUSES,
+                "description": f"{t.title}.\n\nSteps to reproduce\n1. Sign in as a customer\n2. Open {t.project}\n"
+                               "3. Follow the usual flow\n\nExpected: it works. Actual: it doesn't.",
+                "created_at": now_ms() - 5 * 86_400_000, "created_by": "Maya Chen", "owners": ["You", "Jonas Weber"],
+                "priority": (t.priority or "none").capitalize(), "start": None, "due": t.due, "points": 3,
+                "can_change": True}
+
+    def _zoho_ticket_of(self, params: dict) -> ZohoTicket:
+        t = self._zoho_find(params.get("id"))
+        if t is None:
+            raise ActionError("bad_request", "That ticket isn't in your list any more")
+        return t
+
+    async def _zoho_status(self, params: dict, progress: Progress) -> dict:
+        t = self._zoho_ticket_of(params)
+        to = next((s for s in self.ZOHO_STATUSES if s["id"] == params.get("status_id")), None)
+        if to is None:
+            raise ActionError("bad_request", "That status isn't in this project's workflow")
+        on_timer = self.zoho_timer is not None and self.zoho_timer.ticket_id == t.id
+        if on_timer and to["kind"] == "done":
+            raise ActionError("bad_request", "Stop the timer on this ticket first")
+        await asyncio.sleep(0.4)
+        gone = to["id"] in ("s3", "s4")
+        if gone:
+            self.zoho_tickets.remove(t)
+            if on_timer:
+                self.zoho_timer = None
+        else:
+            t.status, t.status_name = to["kind"], to["name"]
+        self._pub_zoho()
+        return {"message": f"{t.key} moved to {to['name']}", "gone": gone}
+
+    async def _zoho_sync(self, params: dict, progress: Progress) -> dict:
+        if self.zoho_syncing:
+            return {"message": "Already syncing"}
+
+        async def run() -> None:
+            for name in ("your projects", "Storefront", "Admin panel", "Accounts"):
+                self.zoho_syncing = name
+                self._pub_zoho()
+                await asyncio.sleep(0.8)
+            self.zoho_syncing, self.zoho_synced = None, now_ms()
+            self._pub_zoho()
+
+        self.zoho_syncing = "your projects"
+        self._zoho_sync_task = asyncio.create_task(run())
+        return {"message": "Syncing with Zoho"}
+
+    def _zoho_find(self, tid) -> ZohoTicket | None:
         return next((t for t in self.zoho_tickets if t.id == tid), None)
 
     def _zoho_elapsed(self) -> int:
@@ -458,7 +520,7 @@ class MockProvider:
         tm = self.zoho_timer
         if tm is None:
             return None, 0
-        t, mins = self._zoho_ticket(tm.ticket_id), round(self._zoho_elapsed() / 60_000)
+        t, mins = self._zoho_find(tm.ticket_id), round(self._zoho_elapsed() / 60_000)
         if t and mins > 0:
             t.today_min += mins
             t.logged_min += mins
@@ -467,13 +529,13 @@ class MockProvider:
         return t, mins
 
     async def _zoho_start(self, params: dict, progress: Progress) -> dict:
-        t = self._zoho_ticket(params.get("id"))
+        t = self._zoho_find(params.get("id"))
         if t is None:
             raise ActionError("bad_request", "That ticket isn't in your list any more")
         if self.zoho_timer and self.zoho_timer.ticket_id == t.id:
             return await self._zoho_toggle(params, progress)
         was, mins = self._zoho_log()
-        t.status = "progress"
+        t.status, t.status_name = "progress", "In progress"
         self.zoho_timer = ZohoTimer(ticket_id=t.id, running=True, elapsed_ms=0, at=now_ms())
         self._pub_zoho()
         started = f"Timer started on {t.key}"

@@ -1,5 +1,6 @@
 // Zoho (Liquid): the page that took Calendar's place, its card on Home, and the timer
 // actions, against the shared fixture.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -36,6 +37,10 @@ class _Agent extends AgentController {
   _Agent(this.status);
   final LinkStatus status;
   final sent = <(String, Map<String, dynamic>)>[];
+
+  /// When set, the next answer waits for it (a slow laptop).
+  Completer<void>? hold;
+  bool failTicket = false;
   @override
   ConnState build() => ConnState(status, agentName: 'Demo laptop');
   @override
@@ -44,6 +49,24 @@ class _Agent extends AgentController {
       void Function(Map<String, dynamic>)? onProgress,
       Duration timeout = const Duration(seconds: 10)]) async {
     sent.add((action, params));
+    if (hold != null) await hold!.future;
+    if (action == 'zoho.ticket') {
+      if (failTicket) return const ActionResult(false, code: 'failed', message: 'Zoho is busy');
+      return const ActionResult(true, result: {
+        'status_id': 's2', 'can_change': true,
+        'statuses': [
+          {'id': 's1', 'name': 'To do', 'kind': 'todo'},
+          {'id': 's2', 'name': 'In progress', 'kind': 'progress'},
+          {'id': 's3', 'name': 'QA Review', 'kind': 'progress'},
+          {'id': 's4', 'name': 'Done', 'kind': 'done'},
+        ],
+        'description': 'Steps to reproduce\n1. Open the cart and pay', 'created_by': 'Maya Chen',
+        'owners': ['rahul pt', 'Jacob Tom'], 'priority': 'High', 'due': '2026-12-18', 'points': 3,
+      });
+    }
+    if (action == 'zoho.status') {
+      return ActionResult(true, result: {'message': 'Moved', 'gone': params['status_id'] == 's4'});
+    }
     return ActionResult(true, result: {if (action.startsWith('zoho.')) 'message': 'Laptop says $action'});
   }
 }
@@ -68,10 +91,13 @@ class _Weather extends WeatherNotifier {
 }
 
 Future<_Agent> _app(WidgetTester tester, Map<String, Json> data,
-    {PageId page = PageId.zoho, SkinId skin = SkinId.liquid, LinkStatus status = LinkStatus.demo}) async {
-  SharedPreferences.setMockInitialValues({
-    'settings.v1': jsonEncode(AppSettings(skin: skin, idleDimMin: 0, saverMin: 0).toJson()),
-  });
+    {PageId page = PageId.zoho, SkinId skin = SkinId.liquid, LinkStatus status = LinkStatus.demo,
+    bool keepPrefs = false}) async {
+  if (!keepPrefs) {
+    SharedPreferences.setMockInitialValues({
+      'settings.v1': jsonEncode(AppSettings(skin: skin, idleDimMin: 0, saverMin: 0).toJson()),
+    });
+  }
   final prefs = await SharedPreferences.getInstance();
   tester.view.physicalSize = const ui.Size(915 * 2, 412 * 2);
   tester.view.devicePixelRatio = 2;
@@ -98,6 +124,14 @@ Future<void> _done(WidgetTester tester) async {
 }
 
 Finder _icon(String name) => find.byWidgetPredicate((w) => w is DpIcon && w.name == name);
+
+/// The round play / pause buttons of the ticket rows (not the group headers' arrows).
+Finder _button(String icon) => find.ancestor(of: _icon(icon), matching: find.byType(LqButton));
+
+Future<void> _tab(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -188,35 +222,80 @@ void main() {
   testWidgets('the Zoho page: timer, my day and both lists', (tester) async {
     await _app(tester, {'zoho': _fixture()});
     expect(find.text('Timer and tickets'), findsOneWidget);
+    expect(find.text('Synced 4m ago'), findsOneWidget);
     expect(find.text('Running timer'), findsOneWidget);
     expect(find.text('Running'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^0:42:\d\d$'), findRichText: true), findsOneWidget);
     expect(find.text('Checkout fails on saved cards'), findsNWidgets(2)); // the timer card and its row
-    expect(find.text('#4821, Storefront, due today'), findsOneWidget);
-    expect(find.text('#4798, Admin panel'), findsOneWidget);
+    expect(find.text('#4821, Bug, due today'), findsOneWidget);
+    expect(find.text('#4798, Story'), findsOneWidget);
     expect(find.text('2h 5m'), findsOneWidget); // 83 min today + 42 on the timer
     expect(find.text('4h 10m'), findsOneWidget);
     expect(find.text('3h 50m to go'), findsOneWidget);
     expect(find.text('of 8h'), findsOneWidget);
     expect(find.text('5h 23m'), findsOneWidget);
+    // one card, two tabs; In progress shows first, grouped by project (the timer's project on top)
     expect(find.text('In progress'), findsOneWidget);
     expect(find.text('To do'), findsOneWidget);
-    expect(_icon('play'), findsNWidgets(6)); // every ticket but the running one
-    expect(_icon('pause'), findsNWidgets(2)); // its row and the Pause button
+    expect(find.text('Storefront'), findsOneWidget);
+    expect(find.text('Admin panel'), findsOneWidget);
+    expect(find.text('2h 50m today'), findsOneWidget); // Storefront: 83 + 45 min and the timer
+    expect(tester.getTopLeft(find.text('Storefront')).dy, lessThan(tester.getTopLeft(find.text('Admin panel')).dy));
+    expect(find.text('Password reset email not sent'), findsNothing);
+    expect(_button('play'), findsNWidgets(2)); // the two that aren't running
+    expect(_icon('pause'), findsNWidgets(2)); // the running row and the Pause button
+    await _tab(tester, 'To do');
+    expect(find.text('Password reset email not sent'), findsOneWidget);
+    expect(find.text('Export orders to CSV'), findsNothing);
+    // four projects with one ticket each: the list scrolls to the last
+    for (final p in ['Accounts', 'Admin panel', 'Billing']) {
+      expect(find.text(p), findsOneWidget, reason: p);
+    }
+    await tester.drag(find.text('Billing'), const Offset(0, -160));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Website'), findsOneWidget);
+    expect(find.text('Update onboarding copy'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await _done(tester);
+  });
+
+  testWidgets('a project folds away with a tap on its header, and stays folded', (tester) async {
+    await _app(tester, {'zoho': _fixture()});
+    expect(find.text('Slow search on product list'), findsOneWidget);
+    await tester.tap(find.text('Storefront'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Slow search on product list'), findsNothing);
+    expect(find.text('#4821, Bug, due today'), findsNothing);
+    expect(find.text('Export orders to CSV'), findsOneWidget); // the other project is untouched
+    expect(find.text('Storefront'), findsOneWidget); // its header stays, with its count and time
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('zoho.folded'), ['Storefront']);
+    await _done(tester);
+    // a fresh start: still folded; a tap opens it again
+    SharedPreferences.setMockInitialValues({
+      'settings.v1': jsonEncode(const AppSettings(skin: SkinId.liquid, idleDimMin: 0, saverMin: 0).toJson()),
+      'zoho.folded': ['Storefront'],
+    });
+    await _app(tester, {'zoho': _fixture()}, keepPrefs: true);
+    expect(find.text('Slow search on product list'), findsNothing);
+    await tester.tap(find.text('Storefront'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Slow search on product list'), findsOneWidget);
     await _done(tester);
   });
 
   testWidgets('the buttons send the timer actions and show the laptop\'s answer', (tester) async {
     final agent = await _app(tester, {'zoho': _fixture()});
-    // play on a To do ticket
-    await tester.tap(find.ancestor(of: _icon('play'), matching: find.byType(LqButton)).at(2));
+    // play on a To do ticket (Accounts is the first project there)
+    await _tab(tester, 'To do');
+    await tester.tap(_button('play').first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(agent.sent.last.$1, 'zoho.start');
     expect(agent.sent.last.$2, {'id': '4835'});
     expect(find.text('Laptop says zoho.start'), findsOneWidget);
     // the running ticket's own button pauses
-    await tester.tap(find.ancestor(of: _icon('pause'), matching: find.byType(LqButton)).last);
+    await _tab(tester, 'In progress');
+    await tester.tap(_button('pause').last);
     await tester.pump(const Duration(milliseconds: 300));
     expect(agent.sent.last.$1, 'zoho.toggle');
     await tester.tap(find.text('Pause'));
@@ -247,8 +326,9 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('0:42:17', findRichText: true), findsOneWidget);
-    expect(find.text('Nothing here'), findsOneWidget); // To do
     expect(find.text('not checked in'), findsOneWidget);
+    await _tab(tester, 'To do');
+    expect(find.text('Nothing here'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _done(tester);
   });
@@ -272,16 +352,122 @@ void main() {
     expect(find.text('punched out'), findsOneWidget);
     expect(find.text('4h 45m'), findsOneWidget); // in the office
     expect(find.text('1h 53m'), findsOneWidget); // logged: 83 on a ticket + 30 on closed ones
-    expect(find.text('53'), findsOneWidget);
+    expect(find.text('53'), findsNWidgets(2)); // on the tab and on the project's header
+    expect(find.text('ASSAT Web & App'), findsOneWidget);
+    expect(find.text('#600'), findsOneWidget);
+    await _tab(tester, 'To do');
     expect(find.text('#12'), findsOneWidget);
-    expect(find.text('#600, ASSAT Web & App'), findsOneWidget);
+    expect(find.text('No project'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await _done(tester);
+  });
+
+  testWidgets('tapping a ticket opens it: details from Zoho, statuses to move it to, and back', (tester) async {
+    final agent = await _app(tester, {'zoho': _fixture()});
+    agent.hold = Completer<void>();
+    await tester.tap(find.text('Export orders to CSV'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.last.$1, 'zoho.ticket');
+    expect(agent.sent.last.$2, {'id': '4798'});
+    // what the list knows shows at once, the rest is on its way
+    expect(find.text('#4798 · Story · Admin panel · Sprint 14'), findsOneWidget);
+    expect(find.text('Reading from Zoho'), findsOneWidget);
+    expect(find.text('To do'), findsNothing); // the lists made room (and only its own status shows yet)
+    expect(find.text('Running timer'), findsOneWidget); // the timer stays
+    agent.hold!.complete();
+    agent.hold = null;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('Steps to reproduce'), findsOneWidget);
+    expect(find.text('rahul pt, Jacob Tom'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    for (final s in ['To do', 'In progress', 'QA Review', 'Done']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    // move it: the pill shows a spinner until the laptop answers, then the ticket is read again
+    agent.hold = Completer<void>();
+    await tester.tap(find.text('QA Review'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.last.$1, 'zoho.status');
+    expect(agent.sent.last.$2, {'id': '4798', 'status_id': 's3'});
+    expect(find.byType(LqSpin), findsOneWidget);
+    agent.hold!.complete();
+    agent.hold = null;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LqSpin), findsNothing);
+    expect(agent.sent.last.$1, 'zoho.ticket');
+    // Done takes it off the page: the panel closes
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('To do'), findsOneWidget);
+    expect(find.textContaining('Steps to reproduce'), findsNothing);
+    // open again and close with the button
+    await tester.tap(find.text('Export orders to CSV'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(_button('close'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('In progress'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _done(tester);
+  });
+
+  testWidgets('a ticket that can\'t be read says so and tries again on a tap', (tester) async {
+    final agent = await _app(tester, {'zoho': _fixture()});
+    agent.failTicket = true;
+    await _tab(tester, 'To do');
+    await tester.tap(find.text('Password reset email not sent'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Zoho is busy. Tap to try again.'), findsOneWidget);
+    agent.failTicket = false;
+    await tester.tap(find.textContaining('Tap to try again'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('Steps to reproduce'), findsOneWidget);
+    await _done(tester);
+  });
+
+  testWidgets('a pressed button spins until the laptop answers, and nothing else is sent meanwhile', (tester) async {
+    final agent = await _app(tester, {'zoho': _fixture()});
+    agent.hold = Completer<void>();
+    await tester.tap(find.text('Pause'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LqSpin), findsOneWidget);
+    expect(_icon('pause'), findsOneWidget); // the row's; the button's icon became the spinner
+    await tester.tap(find.text('Stop and log'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.map((s) => s.$1), ['zoho.toggle']);
+    agent.hold!.complete();
+    agent.hold = null;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LqSpin), findsNothing);
+    await _done(tester);
+  });
+
+  testWidgets('sync: when it was last read, a tap to read now, and what is being read', (tester) async {
+    final agent = await _app(tester, {'zoho': _fixture()});
+    expect(find.text('Synced 4m ago'), findsOneWidget);
+    await tester.tap(find.text('Synced 4m ago'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.last.$1, 'zoho.sync');
+    await _done(tester);
+
+    await _app(tester, {'zoho': _fixture()..['syncing'] = 'Storefront'});
+    expect(find.text('Syncing'), findsOneWidget);
+    expect(find.byType(LqSpin), findsOneWidget);
+    expect(find.text('Syncing Storefront…'), findsOneWidget); // the top bar says what
+    expect(find.text('Timer and tickets'), findsNothing);
+    await _done(tester);
+
+    // nothing yet, first read under way
+    await _app(tester, {
+      'zoho': {'status': 'ok', 'syncing': 'your projects', 'tickets': <Object>[]},
+    });
+    expect(find.text('Reading your tickets from Zoho'), findsOneWidget);
     await _done(tester);
   });
 
   testWidgets('offline: play asks for the laptop instead of sending', (tester) async {
     final agent = await _app(tester, {'zoho': _fixture()}, status: LinkStatus.offline);
-    await tester.tap(find.ancestor(of: _icon('play'), matching: find.byType(LqButton)).first, warnIfMissed: false);
+    await tester.tap(_button('play').first, warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 300));
     expect(agent.sent, isEmpty);
     expect(find.text('Connect your laptop to start a timer'), findsOneWidget);

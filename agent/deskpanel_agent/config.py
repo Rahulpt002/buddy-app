@@ -104,7 +104,7 @@ class ZohoCfg(BaseModel):
     move_to_in_progress: bool = True  # starting a timer on a To do ticket moves it to In progress
     target_hours: float = 8           # time to log in a day
     office_hours: float = 8           # time in the office that makes a full day
-    timer_control: bool = True        # false = the phone can't start / pause / stop timers
+    timer_control: bool = True        # false = the phone only reads: no timer buttons, no status changes
 
 
 class CalendarCfg(BaseModel):
@@ -173,7 +173,7 @@ TEMPLATE = """\
 #   deskpanel-agent zoho-login
 # target_hours = 8        # time to log in a day
 # office_hours = 8        # time in the office that makes a full day
-# timer_control = true    # false = the phone only shows the timer, it can't start or stop it
+# timer_control = true    # false = the phone only reads: it can't start or stop timers or change a status
 # skip_statuses = ["QA Review"]   # tickets in these statuses stay off the page
 # move_to_in_progress = true      # starting a timer on a To do ticket moves it to In progress
 

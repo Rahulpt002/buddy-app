@@ -197,7 +197,8 @@ private projects. Heatmap colours use GitLab's thresholds (1–9, 10–19, 20–
 ### Zoho (Liquid theme)
 In **Liquid**, the Calendar tab is replaced by **Zoho**: the running timer (pause / resume, stop
 and log), time logged today against your target, time in the office since check-in, and your
-In progress and To do tickets, each with a play button. Home shows the timer next to the clock.
+tickets in one card with an **In progress** and a **To do** tab. Tickets are grouped by project;
+tap a project's name to fold its group away (it stays folded). Each ticket has a play button. Home shows the timer next to the clock.
 The other themes keep Calendar.
 
 The page has two sources; either works without the other.
@@ -214,12 +215,19 @@ deskpanel-agent zoho-check    # prints what the agent reads (tickets, today's lo
   too. Stopping makes Zoho write the time log (rounded down to minutes; under a minute nothing is
   logged). Play on another ticket stops the timer shown first. Starting a To do ticket moves it to
   In progress (`move_to_in_progress = false` turns that off; `timer_control = false` makes the
-  phone read-only).
+  phone read-only: no timer buttons, no status changes).
+- **Tap a ticket** to open it: its description, people, dates and the project's statuses. Tap a
+  status to move the ticket there (Done, or a skipped status, takes it off the page). The timer
+  on a ticket has to be stopped before the ticket can be closed.
+- **Sync**: beside the tabs it says when the list was last read; tap it to read Zoho now.
+  While anything is being read it shows a spinner and the top bar names the project;
+  a pressed button spins until Zoho has answered.
 - The timer calls are the ones Zoho's web app uses; they aren't in Zoho's public API docs and may
   change. If Zoho refuses them the page still shows tickets and logged time.
 - Zoho allows 30 calls a minute, shared with anything else signed in as you (the CSAP timer
-  app), so the agent goes slowly: the timer every minute, today's logs every 5, a sweep of all
-  projects every 30 (the first one takes a few minutes). Nothing is read while no screen shows it.
+  app), so the agent goes slowly: the timer every minute, today's logs every 5, the projects you
+  have tickets in every 10, and every project once an hour (the first read takes a few minutes).
+  Nothing is read while no screen shows it.
 
 **CSAP Suite attendance (time in the office):**
 ```sh

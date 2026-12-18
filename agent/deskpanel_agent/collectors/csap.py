@@ -1,7 +1,9 @@
 """Time in the office, from CSAP Suite attendance (the same calls the CSAP timer app makes).
 
-`GET https://app.csapsuite.com/api/employee/home/` with `Authorization: Token …` gives today's
-punches, the seconds worked so far and whether you're punched in right now. The token comes from
+`GET https://app.csapsuite.com/api/employee/home/` with `Authorization: Token …` gives the
+seconds worked so far and whether you're punched in right now, but only the last couple of
+punches. The day's first check-in comes from `GET /attendances/app/attendance-log/` (`today`),
+read now and then. The token comes from
 `deskpanel-agent csap-login` (username + password once; only the token is kept, in
 ~/.deskpanel/config.toml, 0600). It is never logged.
 """
@@ -72,11 +74,32 @@ def parse_home(data: Any, now_ms: int) -> Attendance:
     return Attendance(check_in=check_in, worked_ms=int(worked * 1000), at=now_ms, is_in=is_in, break_ms=int(breaks))
 
 
-async def fetch_attendance(client, token: str, now_ms: int) -> Attendance:
-    """One read of today's attendance. Raises CsapAuthError on 401 / 403, httpx errors otherwise."""
-    r = await client.get(f"{BASE_URL}/employee/home/",
+def parse_check_in(data: Any, day: str) -> int | None:
+    """The attendance log's `today` → the day's first check-in, if `today` is [day] (YYYY-MM-DD)."""
+    today = data.get("today") if isinstance(data, dict) and isinstance(data.get("today"), dict) else {}
+    return _ms(today.get("check_in_iso")) if today.get("date") == day else None
+
+
+async def _get(client, path: str, token: str) -> Any:
+    r = await client.get(f"{BASE_URL}{path}",
                          headers={"Authorization": f"Token {token}", "Content-Type": "application/json"})
     if r.status_code in (401, 403):
         raise CsapAuthError()
     r.raise_for_status()
-    return parse_home(r.json(), now_ms)
+    return r.json()
+
+
+async def fetch_check_in(client, token: str, day: str) -> int | None:
+    """Today's first check-in. Raises CsapAuthError on 401 / 403, httpx errors otherwise."""
+    return parse_check_in(await _get(client, "/attendances/app/attendance-log/", token), day)
+
+
+async def fetch_attendance(client, token: str, now_ms: int, check_in: int | None = None) -> Attendance:
+    """One read of today's attendance. With the day's first [check_in] known, it replaces the one
+    guessed from the (cut short) punch list, and the breaks become "since check-in, not punched
+    in". Raises CsapAuthError on 401 / 403, httpx errors otherwise."""
+    a = parse_home(await _get(client, "/employee/home/", token), now_ms)
+    if check_in is not None:
+        a.check_in = min(check_in, a.check_in) if a.check_in is not None else check_in
+        a.break_ms = max(0, now_ms - a.check_in - a.worked_ms)
+    return a

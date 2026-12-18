@@ -174,7 +174,10 @@ class _TopBar extends ConsumerWidget {
         PageId.system => 'Laptop, live',
         PageId.claude => 'Plan limits',
         PageId.calendar => '', // not in Liquid: Zoho has its place
-        PageId.zoho => 'Timer and tickets',
+        PageId.zoho => switch (topicData<ZohoData>(ref, 'zoho')?.syncing) {
+            final what? => 'Syncing $what…',
+            null => 'Timer and tickets',
+          },
         PageId.weather => ref.watch(weatherProvider)?.place ?? 'No location set',
         PageId.music => topicData<MediaData>(ref, 'media')?.source ?? 'Your laptop',
         PageId.hotspot => topicData<HotspotData>(ref, 'hotspot')?.name ?? 'Roof phone',

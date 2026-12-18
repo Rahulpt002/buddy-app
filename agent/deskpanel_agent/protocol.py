@@ -58,6 +58,9 @@ ACTIONS = (
     "zoho.start",
     "zoho.toggle",
     "zoho.stop",
+    "zoho.ticket",
+    "zoho.status",
+    "zoho.sync",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -483,6 +486,9 @@ class ZohoTicket(M):
     project: str | None = None
     priority: Literal["high", "medium", "low"] | None = None
     status: Literal["todo", "progress"] = "todo"
+    status_name: str | None = None  # what Zoho calls it: "To do", "In progress"
+    type: str | None = None       # Story, Task, Bug
+    sprint: str | None = None     # the sprint it is in, or "Backlog"
     due: str | None = None        # local date, "2026-11-20"
     est_min: int | None = None
     logged_min: int = 0           # all time, without the running timer
@@ -516,6 +522,8 @@ class ZohoData(TopicData):
     timer: ZohoTimer | None = None
     tickets: list[ZohoTicket] = Field(default_factory=list)
     other_today_min: int = 0      # logged today on tickets that aren't in the list (closed ones)
+    syncing: str | None = None    # what is being read from Zoho right now (a project's name); None = idle
+    synced_at: int | None = None  # when the ticket list was last read in full
     blocks: list[ZohoBlock] = Field(default_factory=list)  # today's logged time, oldest first
 
 
