@@ -383,6 +383,12 @@ void main() {
     for (final s in ['To do', 'In progress', 'QA Review', 'Done']) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
+    // its page on the Zoho website, opened on the laptop
+    await tester.tap(find.text('Open in Zoho'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(agent.sent.last.$1, 'zoho.open');
+    expect(agent.sent.last.$2, {'id': '4798'});
+    expect(find.text('Laptop says zoho.open'), findsOneWidget);
     // move it: the pill shows a spinner until the laptop answers, then the ticket is read again
     agent.hold = Completer<void>();
     await tester.tap(find.text('QA Review'));

@@ -339,6 +339,7 @@ Client times out after 10 s (speedtest: 90 s).
 | `zoho.stop` | – | stops the timer and logs its time to its ticket → `{"message": "Logged 42m to #4821"}`; `bad_request` with no timer |
 | `zoho.ticket` | `id` | reads the ticket from Zoho now → `{"description": plain text, "status_id", "statuses": [{"id","name","kind":"todo"\|"progress"\|"done"}] (the project's workflow, in order), "priority", "created_at", "created_by", "owners": [names], "start", "due", "points", "can_change"}`. A status changed on the website since the last sync is picked up (and the topic updated) |
 | `zoho.status` | `id`, `status_id` (one of `zoho.ticket`'s `statuses`) | moves the ticket → `{"message": "#654 moved to QA Review", "gone": true}`; `gone` = it has left the lists (done, or a skipped status). `bad_request` "Stop the timer on this ticket first" for a done status while its timer is on |
+| `zoho.open` | `id` | opens the ticket's page on the Zoho website in the laptop's default browser (`https://sprints.zoho.in/workspace/<name>#P<project no>/itemdetails/<prefix><item no>/details`) → `{"message": "Opened #521 on the laptop", "url"}` |
 | `zoho.sync` | – | reads every project's tickets, the timer and today's logs now → `{"message": "Syncing with Zoho"}`; progress shows in the topic's `syncing` |
 | `pet.feed` | – | puts a food bowl out → `{"bowl": id}` (the existing one if already out) |
 | `pet.treat` | – | drops a treat → `{"treat": id}`; `busy` with 5 already out |

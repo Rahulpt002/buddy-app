@@ -237,6 +237,7 @@ class Project:
     backlog_id: str | None = None
     board_id: str | None = None
     prefix: str | None = None
+    number: str | None = None  # the 38 of "P38" in the website's addresses
 
 
 @dataclass
@@ -502,6 +503,16 @@ class Sprints:
                 out.append((t, str(p.get("orgName") or p.get("teamName") or p.get("name") or t)))
         return out, zid(body.get("myTeamId"))
 
+    async def site(self, team: str) -> tuple[str, str] | None:
+        """Where the workspace lives on the web: (base address, its name in addresses), e.g.
+        ("https://sprints.zoho.in", "codesap")."""
+        body = await self.call("GET", "/teams/", user=True)
+        for p in body.get("portals") or []:
+            if isinstance(p, dict) and zid(p.get("zsoid")) == team and isinstance(body.get("baseURL"), str):
+                name = p.get("teamName") or p.get("orgName")
+                return (body["baseURL"].rstrip("/"), str(name)) if name else None
+        return None
+
     async def projects(self, team: str) -> list[Project]:
         out: dict[str, Project] = {}
         for body in await self.pages(f"/team/{team}/projects/", {"action": "data"}):
@@ -516,7 +527,8 @@ class Sprints:
                 out[pid] = Project(
                     id=pid, name=str(pick(row, "projName", "projectName", "name") or pid),
                     backlog_id=zid(pick(row, "backlogId")), board_id=zid(pick(row, "kanbanBoardId")),
-                    prefix=prefix if isinstance(prefix, str) and prefix else None)
+                    prefix=prefix if isinstance(prefix, str) and prefix else None,
+                    number=str(pick(row, "projNo")) if str(pick(row, "projNo") or "").isdigit() else None)
         return list(out.values())
 
     async def members(self, team: str, project: str) -> list[Member]:
@@ -564,11 +576,13 @@ class Sprints:
                             ids.index(sid) if sid in ids else int(order) if str(order).isdigit() else len(out))
         return out
 
-    async def item_types(self, team: str, project: str) -> dict[str, str]:
-        """Item type id → name (Story, Task, Bug…)."""
+    async def item_types(self, team: str, project: str) -> tuple[dict[str, str], dict[str, str]]:
+        """Item type id → name (Story, Task, Bug…), and id → the letter before a ticket's number
+        in the website's addresses (the I of "I521")."""
         body = await self.call("GET", f"/team/{team}/projects/{project}/itemtype/", {"action": "data"})
-        return {t: str(pick(row, "itemTypeName", "name") or "") for row in table(body, "projItemType")
-                if (t := zid(row["__id"])) is not None}
+        rows = [(t, row) for row in table(body, "projItemType") if (t := zid(row["__id"])) is not None]
+        return ({t: str(pick(row, "itemTypeName", "name") or "") for t, row in rows},
+                {t: str(pick(row, "prefix") or "") for t, row in rows})
 
     async def priorities(self, team: str, project: str) -> dict[str, str]:
         body = await self.call("GET", f"/team/{team}/projects/{project}/priority/", {"action": "data"})

@@ -219,6 +219,8 @@ deskpanel-agent zoho-check    # prints what the agent reads (tickets, today's lo
 - **Tap a ticket** to open it: its description, people, dates and the project's statuses. Tap a
   status to move the ticket there (Done, or a skipped status, takes it off the page). The timer
   on a ticket has to be stopped before the ticket can be closed.
+- **Open in Zoho** (on an open ticket) opens that ticket's page on the Zoho website in the
+  Mac's default browser.
 - **Sync**: beside the tabs it says when the list was last read; tap it to read Zoho now.
   While anything is being read it shows a spinner and the top bar names the project;
   a pressed button spins until Zoho has answered.

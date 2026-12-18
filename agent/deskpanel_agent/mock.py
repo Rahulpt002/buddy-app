@@ -95,6 +95,7 @@ class MockProvider:
             "zoho.ticket": self._zoho_ticket,
             "zoho.status": self._zoho_status,
             "zoho.sync": self._zoho_sync,
+            "zoho.open": self._zoho_open,
         }
         # zoho: the concept's afternoon. In at 9:12, it's now 2:35 PM, 42 min into #4821.
         day = dt.date.today()
@@ -489,6 +490,10 @@ class MockProvider:
             t.status, t.status_name = to["kind"], to["name"]
         self._pub_zoho()
         return {"message": f"{t.key} moved to {to['name']}", "gone": gone}
+
+    async def _zoho_open(self, params: dict, progress: Progress) -> dict:
+        t = self._zoho_ticket_of(params)  # the real one opens the ticket in the laptop's browser
+        return {"message": f"Opened {t.key} on the laptop"}
 
     async def _zoho_sync(self, params: dict, progress: Progress) -> dict:
         if self.zoho_syncing:

@@ -108,6 +108,7 @@ async def test_mock_ticket_details_status_and_sync(p):
         await p._zoho_status({"id": "4821", "status_id": "s4"}, _noop)
     assert (await p._zoho_status({"id": "4835", "status_id": "s4"}, _noop))["gone"] is True
     assert all(t.id != "4835" for t in _zoho(p.hub).tickets)
+    assert (await p._zoho_open({"id": "4821"}, _noop))["message"] == "Opened #4821 on the laptop"
     assert (await p._zoho_sync({}, _noop))["message"] == "Syncing with Zoho"
     assert (await p._zoho_sync({}, _noop))["message"] == "Already syncing"
     p._zoho_sync_task.cancel()

@@ -131,6 +131,7 @@ class Zoho:
         self.statuses: dict[str, str] = {"7001": "101", "7002": "100", "7003": "102", "7004": "103", "7005": "100"}
         self.due: dict[str, int] = {}
         self.new_logs: dict[str, list] = {}  # logs Zoho wrote after a timer stop
+        self.base_url = "https://sprints.zoho.in"
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -167,7 +168,8 @@ class Zoho:
     def answer(self, method: str, path: str, q: dict, form: dict) -> dict:
         p = f"/team/{T}"
         if path == "/teams/":
-            return {"status": "success", "portals": [{"zsoid": T, "orgName": "codesap"}], "myTeamId": T}
+            return {"status": "success", "portals": [{"zsoid": T, "orgName": "codesap", "teamName": "codesap"}],
+                    "myTeamId": "-1", "baseURL": self.base_url}
         if path == f"{p}/projects/":  # like the real list: no backlog id in it
             return {**_tbl("project", ["projName", "projNo"], {"11": ["Storefront", "38"], "12": ["Admin panel", "42"]}),
                     "prefixObj": {"11": "SF", "12": "AP"}}
@@ -278,8 +280,13 @@ class World:
         self.c = ZohoCollector(
             Store(tmp_path / "t.db"),
             ZohoCfg(client_id="cid", client_secret="secret", refresh_token="rt", team_id=T, user_id=ME, zuid=ZUID, **cfg),
-            CsapCfg(), http=self.http, api=self.api, now=lambda: self.clock["ms"])
+            CsapCfg(), http=self.http, api=self.api, now=lambda: self.clock["ms"], opener=self.open)
         self.c.hub = self.hub
+        self.opened: list[str] = []
+
+    async def open(self, url: str) -> tuple[int, str]:
+        self.opened.append(url)
+        return 0, ""
 
     def data(self) -> dict:
         return json.loads(self.hub.latest["zoho"])["data"]
@@ -670,3 +677,22 @@ async def test_sync_now_and_read_only_phones(tmp_path, w):
     with pytest.raises(ActionError) as e:
         await locked.c._status({"id": "7002", "status_id": "101"}, _noop)
     assert e.value.code == "forbidden"
+
+
+async def test_open_in_zoho_opens_the_tickets_page_on_the_laptop(w):
+    await w.c.sweep()
+    r = await w.c._open_page({"id": "7002"}, _noop)
+    assert r["message"] == "Opened #4835 on the laptop"
+    assert w.opened == ["https://sprints.zoho.in/workspace/codesap#P38/itemdetails/I4835/details"]
+    await w.c._open_page({"id": "7005"}, _noop)  # the workspace's address is asked for once
+    assert len(w.sent("GET", "/teams/")) == 1 and w.opened[-1].endswith("#P38/itemdetails/I4812/details")
+    with pytest.raises(ActionError):
+        await w.c._open_page({"id": "nope"}, _noop)
+
+
+async def test_open_in_zoho_never_hands_the_browser_a_strange_address(w):
+    await w.c.sweep()
+    w.zoho.base_url = "https://example.com/x?"
+    with pytest.raises(ActionError) as e:
+        await w.c._open_page({"id": "7002"}, _noop)
+    assert "address" in e.value.message and not w.opened

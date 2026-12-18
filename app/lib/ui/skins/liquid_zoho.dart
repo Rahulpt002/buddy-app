@@ -7,8 +7,9 @@
 // wide card (not two cards), and its tickets are grouped by project, each group collapsible
 // (which ones are folded is remembered). Also not in the concept: tapping a ticket opens it in
 // the card's place (`zoho.ticket` reads it from Zoho: description, people, dates) with its
-// workflow's statuses to move it to (`zoho.status`); a Sync chip beside the tabs (`zoho.sync`);
-// and a spinner in whichever button is waiting for the laptop's answer.
+// workflow's statuses to move it to (`zoho.status`) and an "Open in Zoho" button that opens its
+// page in the laptop's browser (`zoho.open`); a Sync chip beside the tabs (`zoho.sync`); and a
+// spinner in whichever button is waiting for the laptop's answer.
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -260,7 +261,8 @@ class LqZohoPage extends ConsumerStatefulWidget {
 }
 
 class _ZohoPageState extends ConsumerState<LqZohoPage> {
-  /// The button waiting for the laptop: `start:<ticket>`, `toggle`, `stop`, `status:<id>`, `sync`.
+  /// The button waiting for the laptop: `start:<ticket>`, `toggle`, `stop`, `status:<id>`, `sync`,
+  /// `open`.
   String? _busy;
 
   /// Which tab shows: In progress (the default) or To do.
@@ -773,20 +775,43 @@ class _ZohoPageState extends ConsumerState<LqZohoPage> {
         const SizedBox(height: 9),
         SizedBox(
           height: 28,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              if (d == null || d.statuses.isEmpty)
-                status('', t.statusName ?? (t.inProgress ? 'In progress' : 'To do'), true, null)
-              else
-                for (final s in d.statuses)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: status(s.id, s.name, s.id == d.statusId,
-                        s.id == d.statusId || !d.canChange ? null : () => _setStatus(t, s)),
-                  ),
-            ],
-          ),
+          child: Row(children: [
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  if (d == null || d.statuses.isEmpty)
+                    status('', t.statusName ?? (t.inProgress ? 'In progress' : 'To do'), true, null)
+                  else
+                    for (final s in d.statuses)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: status(s.id, s.name, s.id == d.statusId,
+                            s.id == d.statusId || !d.canChange ? null : () => _setStatus(t, s)),
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // the ticket's own page on the Zoho website, in the laptop's browser
+            Press(
+              onTap: () => _run('open', 'zoho.open', {'id': t.id}),
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0x24FFFFFF),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0x3DFFFFFF)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  _busy == 'open' ? const LqSpin(size: 12) : const DpIcon('open', size: 13, color: lqTx, stroke: 2),
+                  const SizedBox(width: 6),
+                  Text('Open in Zoho', style: lqT(12.5, w: FontWeight.w600)),
+                ]),
+              ),
+            ),
+          ]),
         ),
         const SizedBox(height: 10),
         Container(height: 1, color: lqSep),

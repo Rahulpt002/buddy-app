@@ -36,7 +36,7 @@ from ..storage import Store
 from ..zoho_sprints import (
     ALREADY_RUNNING, UNDER_A_MINUTE, Item, Project, Sprints, Timer, ZohoError,
 )
-from .base import BaseProvider
+from .base import BaseProvider, run_cmd
 from .csap import EXPIRED_MSG as CSAP_EXPIRED, Attendance, CsapAuthError, fetch_attendance, fetch_check_in
 
 log = logging.getLogger(__name__)
@@ -74,6 +74,7 @@ class Meta:
     statuses: dict[str, tuple[str, int, int]] = field(default_factory=dict)  # id → (name, type, order)
     priorities: dict[str, str] = field(default_factory=dict)
     types: dict[str, str] = field(default_factory=dict)
+    prefixes: dict[str, str] = field(default_factory=dict)  # item type → the I of "I521" in addresses
     sprints: dict[str, str] = field(default_factory=dict)  # id → name, refreshed with every sweep
     backlog: str | None = None  # the project's backlog container
     at: float = 0.0  # when the statuses, priorities and types were read (time.time())
@@ -83,8 +84,10 @@ class ZohoCollector(BaseProvider):
     topics = ("zoho",)
 
     def __init__(self, store: Store, zoho: ZohoCfg, csap: CsapCfg, *, http: httpx.AsyncClient | None = None,
-                 api: Sprints | None = None, now=now_ms):
+                 api: Sprints | None = None, now=now_ms, opener=None):
         super().__init__()
+        self._opener = opener or (lambda url: run_cmd("open", url))  # the Mac's default browser
+        self.site: tuple[str, str] | None = None  # the workspace on the web: (base address, name)
         self.store, self.cfg, self.csap, self.now = store, zoho, csap, now
         self.http, self.api = http, api
         self.team, self.user = zoho.team_id or "", zoho.user_id or ""
@@ -111,7 +114,8 @@ class ZohoCollector(BaseProvider):
         self._later: set[asyncio.Task] = set()
         self._cached: dict | None = None
         self.actions = {"zoho.start": self._start, "zoho.toggle": self._toggle, "zoho.stop": self._stop,
-                        "zoho.ticket": self._ticket, "zoho.status": self._status, "zoho.sync": self._sync}
+                        "zoho.ticket": self._ticket, "zoho.status": self._status, "zoho.sync": self._sync,
+                        "zoho.open": self._open_page}
 
     @property
     def zoho_on(self) -> bool:
@@ -147,7 +151,8 @@ class ZohoCollector(BaseProvider):
             # saved before backlogs were read (no "backlog" key): at 0, so it is all read again
             complete = all("backlog" in m for m in cached["meta"].values())
             meta = {pid: Meta({k: (str(v[0]), int(v[1]), int(v[2])) for k, v in m["statuses"].items()},
-                              dict(m["priorities"]), dict(m["types"]), dict(m["sprints"]), m.get("backlog"),
+                              dict(m["priorities"]), dict(m["types"]), dict(m.get("prefixes") or {}),
+                              dict(m["sprints"]), m.get("backlog"),
                               at=float(m.get("at") or 0) if complete else 0.0)
                     for pid, m in cached["meta"].items()}
             items = {i["id"]: Item(**{**i, "owners": tuple(i["owners"])}) for i in cached["items"]}
@@ -258,9 +263,9 @@ class ZohoCollector(BaseProvider):
             try:
                 meta = self.meta.get(p.id)
                 if meta is None or time.time() - meta.at > META_S:
+                    types, prefixes = await api.item_types(self.team, p.id)
                     meta = Meta(await api.statuses(self.team, p.id), await api.priorities(self.team, p.id),
-                                await api.item_types(self.team, p.id),
-                                backlog=await api.backlog_id(self.team, p.id), at=time.time())
+                                types, prefixes, backlog=await api.backlog_id(self.team, p.id), at=time.time())
                     self.meta[p.id] = meta
                 meta.sprints = await api.sprints(self.team, p.id)
                 containers = dict.fromkeys([*meta.sprints, meta.backlog, p.backlog_id, p.board_id])
@@ -607,6 +612,32 @@ class ZohoCollector(BaseProvider):
         self._publish()
         return {"message": f"#{item.number} moved to {target['name']}", "gone": item.id not in self.items}
 
+    async def _open_page(self, params: dict, progress: Progress) -> dict:
+        """Opens the ticket's page on the Zoho website, in the laptop's browser."""
+        if not self.zoho_on or self.api is None:
+            raise ActionError("unconfigured", "Zoho isn't connected. Run `deskpanel-agent zoho-login` on the laptop")
+        item = self._item(params)
+        try:
+            if self.site is None:
+                self.site = await self.api.site(self.team)
+            if not getattr(self.projects.get(item.project_id), "number", None):
+                self.projects = {p.id: p for p in await self.api.projects(self.team)}
+        except ZohoError as e:
+            raise self._refused(e) from None
+        project = self.projects.get(item.project_id)
+        prefix = self.meta.get(item.project_id, Meta()).prefixes.get(item.type_id or "") or "I"
+        base, name = self.site or ("", "")
+        # every part goes into an address handed to `open`: only what an address of Zoho's has
+        if not (re.fullmatch(r"https://sprints\.zoho\.(in|com|eu|jp|com\.au|sa|ca)", base)
+                and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", name) and project and (project.number or "").isdigit()
+                and re.fullmatch(r"[A-Za-z]{1,4}", prefix) and item.number.isdigit()):
+            raise ActionError("failed", "Couldn't work out this ticket's address on Zoho")
+        url = f"{base}/workspace/{name}#P{project.number}/itemdetails/{prefix}{item.number}/details"
+        rc, _out = await self._opener(url)
+        if rc != 0:
+            raise ActionError("failed", "The laptop couldn't open its browser")
+        return {"message": f"Opened #{item.number} on the laptop", "url": url}
+
     async def _sync(self, params: dict, progress: Progress) -> dict:
         """The page's Sync button: read every project's tickets, the timer and today's logs now."""
         if not self.zoho_on:
@@ -680,6 +711,7 @@ class ZohoCollector(BaseProvider):
                 "v": 2, "synced_at": self.synced_at,
                 "projects": [asdict(p) for p in self.projects.values()],
                 "meta": {pid: {"statuses": m.statuses, "priorities": m.priorities, "types": m.types,
+                               "prefixes": m.prefixes,
                                "sprints": m.sprints, "backlog": m.backlog, "at": m.at}
                          for pid, m in self.meta.items()},
                 "items": [asdict(i) for i in self.items.values()],

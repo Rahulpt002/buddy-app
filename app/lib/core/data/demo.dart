@@ -182,6 +182,8 @@ class DemoSource {
         return _zoho(action, params, now);
       case 'zoho.ticket' || 'zoho.status' || 'zoho.sync':
         return _zohoTicket(action, params, now);
+      case 'zoho.open': // the laptop would open the ticket's page in its browser
+        return const ActionResult(true, result: {'message': 'Demo mode: nothing to open on a laptop'});
       case final a when a.startsWith('pet.'):
         try {
           return ActionResult(true, result: _pet(action, params, now));

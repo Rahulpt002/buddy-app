@@ -61,6 +61,7 @@ ACTIONS = (
     "zoho.ticket",
     "zoho.status",
     "zoho.sync",
+    "zoho.open",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
