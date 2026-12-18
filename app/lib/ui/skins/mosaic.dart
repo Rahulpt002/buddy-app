@@ -57,6 +57,7 @@ class MosaicSkin extends Skin {
         PageId.github => const Color(0xFF3DD68C),
         PageId.shortcuts => const Color(0xFFD9D9D4),
         PageId.pet => const Color(0xFFF0A06B),
+        PageId.zoho => const Color(0xFFB8A6FF),
       };
 
   /// `--on`: ink on a page-coloured tile (white on the two dark colours).

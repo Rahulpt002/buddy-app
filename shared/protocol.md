@@ -103,6 +103,7 @@ Pages render a setup/empty state for anything other than `ok`.
 | `github` | every 15 min | GitHub GraphQL (cached) |
 | `shortcuts` | on change (mic/sound mute, volume) + every 5 s | OS audio APIs |
 | `calendar` | every 15 min | optional ICS URL (device calendar is read on the phone) |
+| `zoho` | on change (timer started / paused / stopped, tickets or logged time changed) + every minute | Zoho Sprints (my running timer every minute, today's logs every 5 min, a sweep of every project's tickets every 30 min) and CSAP Suite attendance (every minute). Only while a screen subscribes |
 | `media.beat` | ~2 / s while subscribed (the phone's Music tab) | CoreAudio process tap on Spotify / Apple Music + beat tracking, in a Swift helper on the Mac |
 | `pet` | on every change (needs re-checked every 5 s, published when a rounded value or the mood changes, at least once a minute) | the agent's own store (the desk cat) |
 
@@ -234,6 +235,38 @@ Tile catalog = built-ins + `[[shortcuts.custom]]` from agent config. The phone s
 "location":"Zoom","calendar":"Work","color":"#4A7DFF"}]}` — merged on the phone with
 device-calendar events.
 
+### `zoho`
+The Liquid theme's Zoho page (in Calendar's place) and its card on Home.
+```json
+{"status":"ok","check_in":1763500000000,"office_ms":17100000,"office_at":1763519380000,"office_in":true,
+ "target_min":480,"shift_min":480,"break_min":38,"other_today_min":30,
+ "timer":{"ticket_id":"4821","running":true,"elapsed_ms":2537000,"at":1763519380000},
+ "tickets":[{"id":"4821","key":"#4821","title":"Checkout fails on saved cards","project":"Storefront",
+             "priority":"high"|"medium"|"low"|null,"status":"todo"|"progress","due":"2026-11-20",
+             "est_min":360,"logged_min":205,"today_min":83,"color":"#FFD36E"}],
+ "blocks":[{"start":1763501000000,"end":1763505800000,"ticket_id":"4798"}]}
+```
+- `timer` is null with nothing running. The app counts on: `elapsed_ms + (now - at)` while
+  `running` (like `media`'s position); paused, it stands at `elapsed_ms`.
+- `logged_min` (all time) and `today_min` leave out the running timer's time; it is added when
+  the timer is stopped. Logged today = sum of `today_min` + the timer.
+- `check_in` is today's first punch in (null = not checked in). Time in the office is the
+  punched-in time: `office_ms` at `office_at`, counting on while `office_in` (breaks are left out;
+  punched out, it stands still). With `office_ms` null (mock, no attendance source) it is
+  `now - check_in`. `target_min` = time to log in a day, `shift_min` = a full day in the office.
+- `other_today_min`: logged today on tickets that aren't in `tickets` (closed since). Logged
+  today = sum of `today_min` + `other_today_min` + the timer.
+- From Zoho Sprints: `tickets` are the items I own whose status type is open (`todo`) or in
+  progress (`progress`), minus the statuses in `[zoho] skip_statuses` (default "QA Review"), from
+  every project's upcoming and active sprints and its backlog. `key` is `#<item number>`,
+  `logged_min` equals `today_min` (Zoho has no cheap all-time total), `est_min` is null.
+  A timer on a ticket that isn't in the list still shows, as an extra `progress` ticket.
+- `unconfigured` until `deskpanel-agent zoho-login` or `csap-login` has run (either alone works:
+  the other half is just empty); `error` when the Zoho sign-in stops working.
+- `id` is opaque (it's what `zoho.start` takes); `key` is what people call the ticket. `due` is a
+  local calendar date. `blocks` = today's logged time, oldest first (`ticket_id` null = a break),
+  for the desk page's timeline; the phone doesn't draw it.
+
 ### `media.beat`
 `{"status":"ok","live":true,"bpm":123.4,"anchor_ms":…,"conf":0.62,"level":0.41}` or
 `{"status":"ok","live":false,"why":"quiet"|"no player"|"idle"}`; `unsupported` before macOS 14.2.
@@ -295,6 +328,9 @@ Client times out after 10 s (speedtest: 90 s).
 | `slack.open` | `channel_id` | opens `slack://channel?id=…` on the laptop and marks that conversation read; id validated `[A-Z0-9]+` |
 | `mouse.displays` | – | macOS: `{"displays":[{"x","y","w","h","mm_w","mm_h","main","builtin"}]}`, global points + physical mm (0 if unknown), for the app's Phone position screen |
 | `mouse.setup` | `on`, `rect` `[x,y,w,h]` (the phone placed in the Mac's display arrangement, global points), `w`, `h` (phone screen, logical px) | macOS: share the laptop mouse with *this* phone where `rect` touches a display (see §5.1); `failed` without Accessibility permission, `unsupported` off macOS |
+| `zoho.start` | `id` (a ticket's `id`) | starts Zoho's own timer on that ticket and moves it to In progress; the timer shown on another ticket is stopped first, and Zoho logs its time (nothing under a minute). On the ticket the timer is already on, it's `zoho.toggle`. → `{"message": "Logged 42m to #4821. Timer started on #4835"}` (the app shows `message`) |
+| `zoho.toggle` | – | pauses / resumes the timer → `{"message": "Timer paused"}`; `bad_request` with no timer |
+| `zoho.stop` | – | stops the timer and logs its time to its ticket → `{"message": "Logged 42m to #4821"}`; `bad_request` with no timer |
 | `pet.feed` | – | puts a food bowl out → `{"bowl": id}` (the existing one if already out) |
 | `pet.treat` | – | drops a treat → `{"treat": id}`; `busy` with 5 already out |
 | `pet.ate` | `bowl` \| `treat` (id) | a screen's cat ate it → `{"applied": bool}` (false if already eaten) |

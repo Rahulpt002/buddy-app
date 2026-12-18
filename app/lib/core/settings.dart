@@ -117,8 +117,13 @@ class AppSettings {
 
   List<PageId> get visiblePages => pages.where((p) => !hidden.contains(p) && skinHasPage(skin, p)).toList();
 
-  /// Pages this theme offers (the desk pet and its Pet tab exist only in Liquid).
-  static bool skinHasPage(SkinId skin, PageId p) => p != PageId.pet || skin == SkinId.liquid;
+  /// Pages this theme offers. The desk pet and its Pet tab exist only in Liquid, and so
+  /// does Zoho, which takes Calendar's place there.
+  static bool skinHasPage(SkinId skin, PageId p) => switch (p) {
+        PageId.pet || PageId.zoho => skin == SkinId.liquid,
+        PageId.calendar => skin != SkinId.liquid,
+        _ => true,
+      };
 
   AppSettings copyWith({
     SkinId? skin,
@@ -197,8 +202,10 @@ class AppSettings {
         .map((n) => PageId.values.where((p) => p.name == renamed(n)))
         .expand((e) => e)
         .toList();
-    // Pages added in later versions go at the end.
-    final pages = [...saved, ...PageId.values.where((p) => !saved.contains(p))];
+    // Pages added in later versions go at the end; Zoho goes right after Calendar, whose
+    // slot it takes in Liquid.
+    final pages = [...saved, ...PageId.values.where((p) => !saved.contains(p) && p != PageId.zoho)];
+    if (!saved.contains(PageId.zoho)) pages.insert(pages.indexOf(PageId.calendar) + 1, PageId.zoho);
     return AppSettings(
       skin: byName(SkinId.values, j['skin'], SkinId.slate),
       navStyle: byName(NavStyle.values, j['nav'], NavStyle.rail),

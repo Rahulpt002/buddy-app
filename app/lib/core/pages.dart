@@ -3,6 +3,7 @@ enum PageId {
   system('System', 'system', {'system', 'network'}),
   claude('Claude', 'claude', {'claude'}),
   calendar('Calendar', 'calendar', {'calendar'}),
+  zoho('Zoho', 'ticket', {'zoho'}), // Liquid only, where it takes Calendar's place
   weather('Weather', 'weather', {}),
   music('Music', 'music', {'media', 'shortcuts', 'media.beat'}), // shortcuts: the laptop's volume; media.beat: the cat dances
   hotspot('Hotspot', 'hotspot', {'hotspot'}),
@@ -26,6 +27,7 @@ enum PageId {
 /// pages use it (Diorama's plant); slack because a new message opens the Slack page from
 /// anywhere. Both are cheap (GitHub is cached for 15 min; Slack only sends on new messages).
 /// claude.ask: Claude Code waiting on you shows a banner on every page.
-const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones', 'pet', 'claude.ask'};
+/// zoho: Liquid's Home has the Zoho timer card.
+const homeTopics = {'system', 'claude', 'media', 'calendar', 'github', 'slack', 'headphones', 'pet', 'claude.ask', 'zoho'};
 
 Set<String> topicsFor(PageId p) => {...homeTopics, ...p.topics};

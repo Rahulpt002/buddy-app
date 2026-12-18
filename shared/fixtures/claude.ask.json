@@ -10,8 +10,8 @@
       "title": "Run a command",
       "summary": "flutter test",
       "detail": "Run the app tests",
-      "created_at": 1796199432118,
-      "expires_at": 1796199542118
+      "created_at": 1797574455545,
+      "expires_at": 1797574565545
     },
     {
       "id": "mock2",
@@ -20,8 +20,8 @@
       "project": "buddy app",
       "tool": "AskUserQuestion",
       "title": "Claude has a question",
-      "created_at": 1796199432118,
-      "expires_at": 1796199542118,
+      "created_at": 1797574455545,
+      "expires_at": 1797574565545,
       "questions": [
         {
           "question": "Which layout should the shop use?",

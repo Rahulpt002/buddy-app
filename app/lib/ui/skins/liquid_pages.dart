@@ -1,6 +1,7 @@
 // Liquid (concept 16) pages. Home and Music live here; the rest are split across
-// liquid_pages_a.dart (System, Claude, Calendar, Weather, GitHub) and liquid_pages_b.dart
-// (Hotspot, Timer, Slack, Controls). Shared pieces: liquid_kit.dart.
+// liquid_pages_a.dart (System, Claude, Weather, GitHub), liquid_pages_b.dart (Hotspot,
+// Timer, Slack, Controls) and liquid_zoho.dart (Zoho, and its card on Home). Shared pieces:
+// liquid_kit.dart.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -19,13 +20,15 @@ import 'liquid_kit.dart';
 import 'liquid_pages_a.dart';
 import 'liquid_pages_b.dart';
 import 'liquid_pet.dart';
+import 'liquid_zoho.dart';
 
 Widget liquidPage(PageId id) => switch (id) {
       PageId.home => const _Home(),
       PageId.music => const _Music(),
       PageId.system => const LqSystemPage(),
       PageId.claude => const LqClaudePage(),
-      PageId.calendar => const LqCalendarPage(),
+      PageId.calendar => const SizedBox.shrink(), // not in Liquid: Zoho has its place
+      PageId.zoho => const LqZohoPage(),
       PageId.weather => const LqWeatherPage(),
       PageId.github => const LqGithubPage(),
       PageId.hotspot => const LqHotspotPage(),
@@ -37,8 +40,8 @@ Widget liquidPage(PageId id) => switch (id) {
 
 // ------------------------------------------------------------------ Home
 
-/// Concept home: clock + next event (wide), weather, Claude 5-hour ring; now playing
-/// (wide), Slack (in the old printer slot), laptop load bars.
+/// Concept home: clock, Zoho timer, weather, Claude 5-hour ring; now playing (wide, under
+/// the clock and Zoho), Slack (in the old printer slot), laptop load bars.
 class _Home extends ConsumerWidget {
   const _Home();
 
@@ -47,47 +50,35 @@ class _Home extends ConsumerWidget {
     void go(PageId p) => PageNav.go(context, p);
     return Ticker(
       builder: (context, now) => lqGrid([
-        (1, [(44, _clock(ref, now, () => go(PageId.calendar))), (17, _weather(ref, () => go(PageId.weather))), (17, _claude(ref, now, () => go(PageId.claude)))]),
-        (1, [(44, _music(context, ref, now, () => go(PageId.music))), (17, _slack(ref, () => go(PageId.slack))), (17, _laptop(ref, () => go(PageId.system)))]),
+        // Columns 1fr 1.15fr .85fr .85fr; the clock and Zoho share the width of now playing.
+        (1, [
+          (215, Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(flex: 100, child: _clock(ref, now)),
+            const SizedBox(width: 12),
+            Expanded(flex: 115, child: LqZohoHomeCard(onTap: () => go(PageId.zoho))),
+          ])),
+          (85, _weather(ref, () => go(PageId.weather))),
+          (85, _claude(ref, now, () => go(PageId.claude))),
+        ]),
+        (1, [(215, _music(context, ref, now, () => go(PageId.music))), (85, _slack(ref, () => go(PageId.slack))), (85, _laptop(ref, () => go(PageId.system)))]),
       ]),
     );
   }
 
-  Widget _clock(WidgetRef ref, DateTime now, VoidCallback onTap) {
+  /// The clock and date, centred in the card's height (62 px at the design size).
+  Widget _clock(WidgetRef ref, DateTime now) {
     final h24 = ref.watch(settingsProvider.select((s) => s.clock24));
-    final n = nextEvent(ref.watch(calendarEventsProvider), now);
     return LqCard(
-      onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // The clock takes whatever height is left (78 px at the design size).
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.topLeft,
-            child: lqBig(clock(now, h24: h24), 78, unit: h24 ? null : ampm(now)),
+            alignment: Alignment.centerLeft,
+            child: lqBig(clock(now, h24: h24), 62, unit: h24 ? null : ampm(now)),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(longDate(now), style: lqT(13.5, c: lqMu)),
-        const Spacer(),
-        Row(children: [
-          const DpIcon('calendar', size: 16, color: lqTx),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              n == null
-                  ? TextSpan(text: 'Nothing else today', style: lqT(13.5, w: FontWeight.w700))
-                  : TextSpan(children: [
-                      TextSpan(text: n.title, style: lqT(13.5, w: FontWeight.w700)),
-                      TextSpan(
-                          text: '  ${lqIn(n, now)}${n.location == null ? '' : ', ${n.location}'}',
-                          style: lqT(13.5, c: lqMu)),
-                    ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ]),
+        const SizedBox(height: 6),
+        Text(longDate(now), style: lqT(13.5, c: lqMu), maxLines: 1, overflow: TextOverflow.ellipsis),
       ]),
     );
   }

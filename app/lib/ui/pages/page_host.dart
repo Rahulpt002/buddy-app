@@ -21,6 +21,7 @@ const primaryTopic = {
   PageId.slack: 'slack',
   PageId.github: 'github',
   PageId.shortcuts: 'shortcuts',
+  PageId.zoho: 'zoho',
 };
 
 /// Pages that are useful with no laptop at all.
@@ -110,6 +111,7 @@ class PageHost extends ConsumerWidget {
         PageId.slack => 'Create the DeskPanel Slack app and add its tokens under [slack] in ~/.deskpanel/config.toml (README → Slack).',
         PageId.hotspot => 'On the laptop run  deskpanel-agent hotspot-login  and sign in to your Hotspot Monitor Server (a viewer account is enough).',
         PageId.claude => 'Run  deskpanel-agent install-statusline  on the laptop to share your limits.',
+        PageId.zoho => 'On the laptop run  deskpanel-agent zoho-login  for your timer and tickets, and  deskpanel-agent csap-login  for your time in the office.',
         _ => 'Check the agent log on the laptop for details.',
       };
 }

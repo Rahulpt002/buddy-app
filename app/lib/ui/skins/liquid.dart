@@ -58,7 +58,7 @@ class LiquidSkin extends Skin {
     PageId.home: [Color(0xFF5B6CFF), Color(0xFFFF6FB5), Color(0xFF2FD3C5), Color(0xFF1B1640)],
     PageId.system: [Color(0xFF1C8CA8), Color(0xFF3D63FF), Color(0xFF0F5F6E), Color(0xFF0B1830)],
     PageId.claude: [Color(0xFFFF8A5B), Color(0xFFD9466F), Color(0xFF8E3B8C), Color(0xFF2A1230)],
-    PageId.calendar: [Color(0xFF7C5CFF), Color(0xFFFF7AA8), Color(0xFF4B7BFF), Color(0xFF1C1846)],
+    PageId.zoho: [Color(0xFF7C5CFF), Color(0xFFFF7AA8), Color(0xFF4B7BFF), Color(0xFF1C1846)],
     PageId.weather: [Color(0xFF6F8DBA), Color(0xFFA9BFDC), Color(0xFF4C6A9A), Color(0xFF22324F)],
     PageId.music: [Color(0xFF6A3FD1), Color(0xFF2A1A6E), Color(0xFFC27BFF), Color(0xFF140C30)],
     PageId.hotspot: [Color(0xFFFFB547), Color(0xFFFF6B3D), Color(0xFFC9822E), Color(0xFF2E1E10)],
@@ -173,7 +173,8 @@ class _TopBar extends ConsumerWidget {
         PageId.home => longDate(now),
         PageId.system => 'Laptop, live',
         PageId.claude => 'Plan limits',
-        PageId.calendar => 'Today and this week',
+        PageId.calendar => '', // not in Liquid: Zoho has its place
+        PageId.zoho => 'Timer and tickets',
         PageId.weather => ref.watch(weatherProvider)?.place ?? 'No location set',
         PageId.music => topicData<MediaData>(ref, 'media')?.source ?? 'Your laptop',
         PageId.hotspot => topicData<HotspotData>(ref, 'hotspot')?.name ?? 'Roof phone',

@@ -21,7 +21,7 @@ class DemoSource {
 
   static const _topics = [
     'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github',
-    'shortcuts', 'calendar', 'headphones', 'pet', 'claude.ask',
+    'shortcuts', 'calendar', 'zoho', 'headphones', 'pet', 'claude.ask',
   ];
 
   int? _generatedAt;
@@ -148,6 +148,7 @@ class DemoSource {
         ..add(lat['ms']);
       store.ingest('network', n);
     }
+    if (_tick % 60 == 0 && _data['zoho'] != null) store.ingest('zoho', _data['zoho']!); // still fresh
     if (_tick % 5 == 0) {
       _petDrift(5);
       for (final t in ['claude', 'media', 'hotspot', 'shortcuts']) {
@@ -177,6 +178,8 @@ class DemoSource {
         _beat();
       case 'claude.answer':
         return _askAnswer(params);
+      case 'zoho.start' || 'zoho.toggle' || 'zoho.stop':
+        return _zoho(action, params, now);
       case final a when a.startsWith('pet.'):
         try {
           return ActionResult(true, result: _pet(action, params, now));
@@ -223,6 +226,74 @@ class DemoSource {
         store.ingest('network', n);
     }
     return const ActionResult(true);
+  }
+
+  // ---------------------------------------------------------------- Zoho
+  // A stand-in for the laptop's Zoho timer (agent mock.py): start, pause / resume, stop and log.
+
+  /// Tests: the demo's Zoho data without loading the asset bundle.
+  @visibleForTesting
+  void debugSeedZoho(Json zoho) => store.ingest('zoho', _data['zoho'] = zoho);
+
+  static String _mins(int m) => m < 60 ? '${m}m' : (m % 60 == 0 ? '${m ~/ 60}h' : '${m ~/ 60}h ${m % 60}m');
+
+  ActionResult _zoho(String action, Map<String, dynamic> params, int now) {
+    final z = _data['zoho'];
+    if (z == null) return const ActionResult(false, code: 'unconfigured', message: 'Zoho isn\'t set up');
+    final tickets = ((z['tickets'] as List?) ?? const []).cast<Json>();
+    Json? ticket(Object? id) => tickets.where((t) => t['id'] == id).firstOrNull;
+    final timer = z['timer'] as Json?;
+    int elapsed() => timer == null
+        ? 0
+        : (timer['elapsed_ms'] as num).toInt() + (timer['running'] == true ? now - (timer['at'] as num).toInt() : 0);
+
+    /// Stops the timer and adds its time to its ticket: (ticket, minutes).
+    (Json?, int) log() {
+      if (timer == null) return (null, 0);
+      final t = ticket(timer['ticket_id']);
+      final m = (elapsed() / 60000).round();
+      if (t != null && m > 0) {
+        t['today_min'] = ((t['today_min'] as num?) ?? 0).toInt() + m;
+        t['logged_min'] = ((t['logged_min'] as num?) ?? 0).toInt() + m;
+        (z['blocks'] as List?)?.add({'start': now - m * 60000, 'end': now, 'ticket_id': t['id']});
+      }
+      z['timer'] = null;
+      return (t, m);
+    }
+
+    ActionResult done(String message) {
+      store.ingest('zoho', z);
+      return ActionResult(true, result: {'message': message});
+    }
+
+    ActionResult toggle() {
+      if (timer == null) {
+        return const ActionResult(false, code: 'bad_request', message: 'No timer to pause. Press play on a ticket');
+      }
+      final was = timer['running'] == true;
+      z['timer'] = {'ticket_id': timer['ticket_id'], 'running': !was, 'elapsed_ms': elapsed(), 'at': now};
+      return done(was ? 'Timer paused' : 'Timer resumed');
+    }
+
+    switch (action) {
+      case 'zoho.toggle':
+        return toggle();
+      case 'zoho.stop':
+        final (t, m) = log();
+        if (t == null) return const ActionResult(false, code: 'bad_request', message: 'No timer is running');
+        return done('Logged ${_mins(m)} to ${t['key']}');
+      default: // zoho.start
+        final t = ticket(params['id']);
+        if (t == null) {
+          return const ActionResult(false, code: 'bad_request', message: 'That ticket isn\'t in your list any more');
+        }
+        if (timer != null && timer['ticket_id'] == t['id']) return toggle();
+        final (was, m) = log();
+        t['status'] = 'progress';
+        z['timer'] = {'ticket_id': t['id'], 'running': true, 'elapsed_ms': 0, 'at': now};
+        final started = 'Timer started on ${t['key']}';
+        return done(was == null ? started : 'Logged ${_mins(m)} to ${was['key']}. $started');
+    }
   }
 
   // ---------------------------------------------------------------- the desk pet
@@ -757,6 +828,7 @@ const _timeKeys = {
   'happy_until', 'last_touch', 'beg_since', // pet
   'anchor_ms', // media.beat
   'created_at', 'expires_at', // claude.ask
+  'check_in', // zoho
 };
 
 /// Fixtures were captured at [generatedAt]; shift every epoch-ms timestamp so the data
@@ -764,6 +836,16 @@ const _timeKeys = {
 void rebaseFixtures(Map<String, Json> data, int? generatedAt, DateTime now) {
   if (generatedAt == null) return;
   final delta = now.millisecondsSinceEpoch - generatedAt;
+  // Zoho's due dates are calendar days ("2026-12-18"): they move by whole days.
+  final then = DateTime.fromMillisecondsSinceEpoch(generatedAt);
+  final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(then.year, then.month, then.day)).inDays;
+  for (final t in ((data['zoho']?['tickets'] as List?) ?? const []).cast<Json>()) {
+    final due = t['due'] is String ? DateTime.tryParse(t['due'] as String) : null;
+    if (due != null) {
+      final d = DateTime.utc(due.year, due.month, due.day + days);
+      t['due'] = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    }
+  }
   void walk(Object? o) {
     if (o is Map<String, dynamic>) {
       for (final k in o.keys.toList()) {

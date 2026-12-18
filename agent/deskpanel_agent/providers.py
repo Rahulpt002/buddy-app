@@ -17,6 +17,7 @@ from .collectors.pet import PetCollector
 from .collectors.shortcuts import ShortcutsCollector
 from .collectors.slack import SlackCollector
 from .collectors.system import SystemCollector
+from .collectors.zoho import ZohoCollector
 from .config import Config
 from .mouse_share import MouseShare
 from .storage import Store
@@ -44,6 +45,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
         GitlabCollector(store, cfg.gitlab),
         SlackCollector(store, cfg.slack),
         IcsCalendarCollector(cfg.calendar.ics_urls),
+        ZohoCollector(store, cfg.zoho, cfg.csap),
         HotspotCollector(store, cfg.hotspot),
         MouseShare(),
         *extra,

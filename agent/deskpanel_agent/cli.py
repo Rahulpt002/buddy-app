@@ -187,6 +187,10 @@ def main(argv: list[str] | None = None) -> None:
     hl = sub.add_parser("hotspot-login", help="sign in to your Hotspot Monitor Server (for the Hotspot page)")
     hl.add_argument("--server", default=None, help="https:// address of the Server")
 
+    sub.add_parser("csap-login", help="sign in to CSAP Suite (time in the office, for the Zoho page)")
+    sub.add_parser("zoho-login", help="connect Zoho Sprints (timer and tickets, for the Zoho page)")
+    sub.add_parser("zoho-check", help="show what the agent reads from Zoho Sprints and CSAP (changes nothing)")
+
     sub.add_parser("desk", help="open the desk page (the dashboard in a browser on this Mac)")
     pair = sub.add_parser("pair", help="show the pairing QR code")
     pair.add_argument("--reset", action="store_true", help="rotate the token (all phones must re-pair)")
@@ -219,6 +223,19 @@ def main(argv: list[str] | None = None) -> None:
         from .hotspot_login import login
 
         raise SystemExit(login(args.server))
+
+    if args.cmd == "csap-login":
+        from .work_login import csap_login
+
+        raise SystemExit(csap_login())
+    if args.cmd == "zoho-login":
+        from .work_login import zoho_login
+
+        raise SystemExit(zoho_login())
+    if args.cmd == "zoho-check":
+        from .work_login import zoho_check
+
+        raise SystemExit(zoho_check())
 
     if args.cmd == "desk":
         _open_desk()

@@ -1,0 +1,133 @@
+{
+  "status": "ok",
+  "message": null,
+  "check_in": 1797555075545,
+  "office_ms": null,
+  "office_at": null,
+  "office_in": true,
+  "target_min": 480,
+  "shift_min": 540,
+  "break_min": 38,
+  "timer": {
+    "ticket_id": "4821",
+    "running": true,
+    "elapsed_ms": 2537000,
+    "at": 1797574455545
+  },
+  "tickets": [
+    {
+      "id": "4821",
+      "key": "#4821",
+      "title": "Checkout fails on saved cards",
+      "project": "Storefront",
+      "priority": "high",
+      "status": "progress",
+      "due": "2026-12-18",
+      "est_min": 360,
+      "logged_min": 205,
+      "today_min": 83,
+      "color": "#FFD36E"
+    },
+    {
+      "id": "4798",
+      "key": "#4798",
+      "title": "Export orders to CSV",
+      "project": "Admin panel",
+      "priority": "medium",
+      "status": "progress",
+      "due": "2026-12-21",
+      "est_min": 240,
+      "logged_min": 160,
+      "today_min": 80,
+      "color": "#9CF3FF"
+    },
+    {
+      "id": "4770",
+      "key": "#4770",
+      "title": "Slow search on product list",
+      "project": "Storefront",
+      "priority": "medium",
+      "status": "progress",
+      "due": "2026-12-22",
+      "est_min": 180,
+      "logged_min": 65,
+      "today_min": 45,
+      "color": "#C9B6FF"
+    },
+    {
+      "id": "4835",
+      "key": "#4835",
+      "title": "Password reset email not sent",
+      "project": "Accounts",
+      "priority": "high",
+      "status": "todo",
+      "due": "2026-12-18",
+      "est_min": 120,
+      "logged_min": 0,
+      "today_min": 0,
+      "color": "#FF9EC4"
+    },
+    {
+      "id": "4829",
+      "key": "#4829",
+      "title": "Add GST field to invoice",
+      "project": "Billing",
+      "priority": "medium",
+      "status": "todo",
+      "due": "2026-12-21",
+      "est_min": 180,
+      "logged_min": 0,
+      "today_min": 0,
+      "color": "#8CFFB0"
+    },
+    {
+      "id": "4812",
+      "key": "#4812",
+      "title": "Update onboarding copy",
+      "project": "Website",
+      "priority": "low",
+      "status": "todo",
+      "due": "2026-12-23",
+      "est_min": 60,
+      "logged_min": 0,
+      "today_min": 0,
+      "color": "#FFB37A"
+    },
+    {
+      "id": "4807",
+      "key": "#4807",
+      "title": "Dark mode for reports",
+      "project": "Admin panel",
+      "priority": "low",
+      "status": "todo",
+      "due": "2026-12-27",
+      "est_min": 300,
+      "logged_min": 0,
+      "today_min": 0,
+      "color": "#B8C4FF"
+    }
+  ],
+  "other_today_min": 0,
+  "blocks": [
+    {
+      "start": 1797555555545,
+      "end": 1797560355545,
+      "ticket_id": "4798"
+    },
+    {
+      "start": 1797560955545,
+      "end": 1797563655545,
+      "ticket_id": "4770"
+    },
+    {
+      "start": 1797563955545,
+      "end": 1797568935545,
+      "ticket_id": "4821"
+    },
+    {
+      "start": 1797568935545,
+      "end": 1797571215545,
+      "ticket_id": null
+    }
+  ]
+}

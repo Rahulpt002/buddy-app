@@ -14,6 +14,7 @@ from .protocol import (
     Limits, MediaArt, MediaData, ModelUsage, NetRate, NetworkData,
     HotspotData, HotspotEvent, Ram, RepoCount, ShortcutsData, SlackData, SlackMsg, SpeedProgress,
     SpeedResult, Speedtest, Streak, SysHistory, SystemData, TileState, Usage, Week,
+    ZohoBlock, ZohoData, ZohoTicket, ZohoTimer,
 )
 from .shortcuts_catalog import BUILTIN_TILES
 
@@ -30,9 +31,15 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def _dur(minutes: float) -> str:
+    """"4h 10m" / "2h" / "42m"."""
+    h, m = divmod(max(0, round(minutes)), 60)
+    return (f"{h}h {m}m" if m else f"{h}h") if h else f"{m}m"
+
+
 class MockProvider:
     topics = ("system", "network", "claude", "media", "media.art", "hotspot", "slack",
-              "github", "gitlab", "shortcuts", "calendar", "headphones", "media.beat", "claude.ask")
+              "github", "gitlab", "shortcuts", "calendar", "zoho", "headphones", "media.beat", "claude.ask")
 
     def __init__(self) -> None:
         self.r = random.Random(42)
@@ -82,7 +89,38 @@ class MockProvider:
             "slack.open": self._slack_read,
             "headphones.mode": self._hp_mode,
             "claude.answer": self._ask_answer,
+            "zoho.start": self._zoho_start,
+            "zoho.toggle": self._zoho_toggle,
+            "zoho.stop": self._zoho_stop,
         }
+        # zoho: the concept's afternoon. In at 9:12, it's now 2:35 PM, 42 min into #4821.
+        day = dt.date.today()
+        due = lambda days: (day + dt.timedelta(days=days)).isoformat()  # noqa: E731
+        ago = lambda minutes: t0 - round(minutes * 60_000)  # noqa: E731
+        self.zoho_in = ago(323)
+        self.zoho_tickets = [
+            ZohoTicket(id="4821", key="#4821", title="Checkout fails on saved cards", project="Storefront",
+                       priority="high", status="progress", due=due(0), est_min=360, logged_min=205, today_min=83, color="#FFD36E"),
+            ZohoTicket(id="4798", key="#4798", title="Export orders to CSV", project="Admin panel",
+                       priority="medium", status="progress", due=due(3), est_min=240, logged_min=160, today_min=80, color="#9CF3FF"),
+            ZohoTicket(id="4770", key="#4770", title="Slow search on product list", project="Storefront",
+                       priority="medium", status="progress", due=due(4), est_min=180, logged_min=65, today_min=45, color="#C9B6FF"),
+            ZohoTicket(id="4835", key="#4835", title="Password reset email not sent", project="Accounts",
+                       priority="high", status="todo", due=due(0), est_min=120, color="#FF9EC4"),
+            ZohoTicket(id="4829", key="#4829", title="Add GST field to invoice", project="Billing",
+                       priority="medium", status="todo", due=due(3), est_min=180, color="#8CFFB0"),
+            ZohoTicket(id="4812", key="#4812", title="Update onboarding copy", project="Website",
+                       priority="low", status="todo", due=due(5), est_min=60, color="#FFB37A"),
+            ZohoTicket(id="4807", key="#4807", title="Dark mode for reports", project="Admin panel",
+                       priority="low", status="todo", due=due(9), est_min=300, color="#B8C4FF"),
+        ]
+        self.zoho_blocks = [
+            ZohoBlock(start=ago(315), end=ago(235), ticket_id="4798"),
+            ZohoBlock(start=ago(225), end=ago(180), ticket_id="4770"),
+            ZohoBlock(start=ago(175), end=ago(92), ticket_id="4821"),
+            ZohoBlock(start=ago(92), end=ago(54)),  # a break
+        ]
+        self.zoho_timer: ZohoTimer | None = ZohoTimer(ticket_id="4821", running=True, elapsed_ms=(42 * 60 + 17) * 1000, at=t0)
         self.asks = [
             {"id": "mock1", "kind": "permission", "session": "s1", "project": "buddy app", "tool": "Bash",
              "title": "Run a command", "summary": "flutter test", "detail": "Run the app tests",
@@ -101,7 +139,7 @@ class MockProvider:
         self.hub = hub
         for fn in (self._pub_ask, self._pub_beat, self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
                    self._pub_art, self._pub_hotspot, self._pub_slack, self._pub_github, self._pub_gitlab,
-                   self._pub_shortcuts, self._pub_calendar):
+                   self._pub_shortcuts, self._pub_calendar, self._pub_zoho):
             fn()
         self._task = asyncio.create_task(self._loop())
 
@@ -126,6 +164,8 @@ class MockProvider:
                 self._pub_beat()
                 self._pub_hotspot()
                 self._pub_shortcuts()
+            if n % 60 == 0:
+                self._pub_zoho()  # nothing changed; keeps the phone from calling it stale
             if n % 180 == 0:  # a new DM every 3 minutes, to exercise the phone's auto-open
                 self.slack_t0 = now_ms()
                 self.slack.insert(0, (0, "D01", "Maya Chen", "dm", "Maya Chen", f"Ping #{n // 180}: still around?", False, True))
@@ -397,6 +437,63 @@ class MockProvider:
                      location=loc, calendar=cal, color=col)
             for i, (t, st, mins, loc, (cal, col)) in enumerate(ev)
         ]))
+
+    # -------------------------------------------------------------- zoho
+
+    def _pub_zoho(self) -> None:
+        self._pub("zoho", ZohoData(check_in=self.zoho_in, target_min=480, shift_min=540, break_min=38,
+                                   timer=self.zoho_timer, tickets=self.zoho_tickets, blocks=self.zoho_blocks))
+
+    def _zoho_ticket(self, tid) -> ZohoTicket | None:
+        return next((t for t in self.zoho_tickets if t.id == tid), None)
+
+    def _zoho_elapsed(self) -> int:
+        tm = self.zoho_timer
+        if tm is None:
+            return 0
+        return tm.elapsed_ms + (now_ms() - tm.at if tm.running else 0)
+
+    def _zoho_log(self) -> tuple[ZohoTicket | None, int]:
+        """Stop the timer and log its time to its ticket. Returns (ticket, minutes)."""
+        tm = self.zoho_timer
+        if tm is None:
+            return None, 0
+        t, mins = self._zoho_ticket(tm.ticket_id), round(self._zoho_elapsed() / 60_000)
+        if t and mins > 0:
+            t.today_min += mins
+            t.logged_min += mins
+            self.zoho_blocks.append(ZohoBlock(start=now_ms() - mins * 60_000, end=now_ms(), ticket_id=t.id))
+        self.zoho_timer = None
+        return t, mins
+
+    async def _zoho_start(self, params: dict, progress: Progress) -> dict:
+        t = self._zoho_ticket(params.get("id"))
+        if t is None:
+            raise ActionError("bad_request", "That ticket isn't in your list any more")
+        if self.zoho_timer and self.zoho_timer.ticket_id == t.id:
+            return await self._zoho_toggle(params, progress)
+        was, mins = self._zoho_log()
+        t.status = "progress"
+        self.zoho_timer = ZohoTimer(ticket_id=t.id, running=True, elapsed_ms=0, at=now_ms())
+        self._pub_zoho()
+        started = f"Timer started on {t.key}"
+        return {"message": f"Logged {_dur(mins)} to {was.key}. {started}" if was else started}
+
+    async def _zoho_toggle(self, params: dict, progress: Progress) -> dict:
+        tm = self.zoho_timer
+        if tm is None:
+            raise ActionError("bad_request", "No timer to pause. Press play on a ticket")
+        self.zoho_timer = ZohoTimer(ticket_id=tm.ticket_id, running=not tm.running,
+                                    elapsed_ms=self._zoho_elapsed(), at=now_ms())
+        self._pub_zoho()
+        return {"message": "Timer paused" if tm.running else "Timer resumed"}
+
+    async def _zoho_stop(self, params: dict, progress: Progress) -> dict:
+        t, mins = self._zoho_log()
+        if t is None:
+            raise ActionError("bad_request", "No timer is running")
+        self._pub_zoho()
+        return {"message": f"Logged {_dur(mins)} to {t.key}"}
 
     # -------------------------------------------------------------- actions
 

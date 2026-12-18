@@ -17,6 +17,7 @@ TOPICS = (
     "gitlab",
     "shortcuts",
     "calendar",
+    "zoho",
     "headphones",
     "pet",
     "media.beat",
@@ -54,6 +55,9 @@ ACTIONS = (
     "pet.game.finish",
     "pet.debug",
     "claude.answer",
+    "zoho.start",
+    "zoho.toggle",
+    "zoho.stop",
 )
 
 Status = Literal["ok", "unconfigured", "error", "unsupported", "starting"]
@@ -472,6 +476,49 @@ class CalendarData(TopicData):
     events: list[CalEvent] = Field(default_factory=list)
 
 
+class ZohoTicket(M):
+    id: str                       # opaque; what zoho.start takes
+    key: str                      # what people call it: "#4821"
+    title: str
+    project: str | None = None
+    priority: Literal["high", "medium", "low"] | None = None
+    status: Literal["todo", "progress"] = "todo"
+    due: str | None = None        # local date, "2026-11-20"
+    est_min: int | None = None
+    logged_min: int = 0           # all time, without the running timer
+    today_min: int = 0            # today, without the running timer
+    color: str | None = None      # its colour on the day's timeline
+
+
+class ZohoTimer(M):
+    ticket_id: str
+    running: bool
+    elapsed_ms: int               # at `at`; it keeps counting from there while running
+    at: int
+
+
+class ZohoBlock(M):
+    start: int
+    end: int
+    ticket_id: str | None = None  # None = a break
+
+
+class ZohoData(TopicData):
+    check_in: int | None = None   # today's attendance check-in (first punch in)
+    # Time punched in today, from attendance: `office_ms` at `office_at`, still counting while
+    # `office_in`. None = no attendance source: the time since check_in is shown instead.
+    office_ms: int | None = None
+    office_at: int | None = None
+    office_in: bool = True
+    target_min: int = 480         # hours to log in a day
+    shift_min: int = 540          # a full day in the office
+    break_min: int = 0
+    timer: ZohoTimer | None = None
+    tickets: list[ZohoTicket] = Field(default_factory=list)
+    other_today_min: int = 0      # logged today on tickets that aren't in the list (closed ones)
+    blocks: list[ZohoBlock] = Field(default_factory=list)  # today's logged time, oldest first
+
+
 class MediaBeat(TopicData):
     """The beat of what's playing on this Mac (the desk cat dances to it). `anchor_ms` is a recent
     beat on the agent's clock; beat k is at anchor_ms + k * 60000 / bpm."""
@@ -655,6 +702,7 @@ TOPIC_MODELS: dict[str, type[M]] = {
     "gitlab": GithubData,  # same shape: the phone shows either with one layout
     "shortcuts": ShortcutsData,
     "calendar": CalendarData,
+    "zoho": ZohoData,
     "pet": PetData,
     "media.beat": MediaBeat,
     "claude.ask": ClaudeAskData,

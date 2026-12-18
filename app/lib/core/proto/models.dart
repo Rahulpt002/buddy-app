@@ -576,6 +576,131 @@ class CalendarData implements TopicData {
   final List<CalEvent> events;
 }
 
+// ----------------------------------------------------------------- zoho
+
+/// One of my tickets (topic `zoho`). Logged minutes leave out the running timer's time.
+class ZohoTicket {
+  ZohoTicket(Json j)
+      : id = j['id'] as String,
+        key = (j['key'] as String?) ?? '#${j['id']}',
+        title = j['title'] as String,
+        project = j['project'] as String?,
+        priority = j['priority'] as String?,
+        inProgress = j['status'] == 'progress',
+        due = j['due'] == null ? null : DateTime.tryParse(j['due'] as String),
+        estMin = _i(j['est_min']),
+        loggedMin = _i(j['logged_min']) ?? 0,
+        todayMin = _i(j['today_min']) ?? 0;
+
+  /// [id] is what `zoho.start` takes; [key] is what people call it ("#4821").
+  final String id, key, title;
+  final String? project;
+
+  /// high / medium / low, or null.
+  final String? priority;
+  final bool inProgress;
+
+  /// Local date, no time of day.
+  final DateTime? due;
+  final int? estMin;
+  final int loggedMin, todayMin;
+}
+
+/// The timer running (or paused) on a ticket.
+class ZohoTimer {
+  ZohoTimer(Json j)
+      : ticketId = j['ticket_id'] as String,
+        running = (j['running'] as bool?) ?? false,
+        elapsedMs = _i(j['elapsed_ms']) ?? 0,
+        at = _ts(j['at']);
+  final String ticketId;
+  final bool running;
+  final int elapsedMs;
+  final DateTime? at;
+
+  /// Time on the timer now: it counts on from [at] while running. [skewMs] = agent clock -
+  /// phone clock.
+  int elapsedNow(DateTime now, {int skewMs = 0}) {
+    if (!running || at == null) return elapsedMs;
+    final since = now.millisecondsSinceEpoch + skewMs - at!.millisecondsSinceEpoch;
+    return elapsedMs + (since < 0 ? 0 : since);
+  }
+}
+
+class ZohoData implements TopicData {
+  ZohoData(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        checkIn = _ts(j['check_in']),
+        officeMs = _i(j['office_ms']),
+        officeAt = _ts(j['office_at']),
+        officeIn = (j['office_in'] as bool?) ?? true,
+        targetMin = _i(j['target_min']) ?? 480,
+        shiftMin = _i(j['shift_min']) ?? 540,
+        breakMin = _i(j['break_min']) ?? 0,
+        otherTodayMin = _i(j['other_today_min']) ?? 0,
+        timer = j['timer'] == null ? null : ZohoTimer(j['timer'] as Json),
+        tickets = _list(j['tickets'], ZohoTicket.new);
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+
+  /// Today's attendance check-in, if there is one.
+  final DateTime? checkIn;
+
+  /// Time punched in today, from attendance: [officeMs] at [officeAt], still counting while
+  /// [officeIn]. Null when the laptop only knows the check-in.
+  final int? officeMs;
+  final DateTime? officeAt;
+  final bool officeIn;
+
+  /// Whether there's any time in the office to show.
+  bool get hasOffice => officeMs != null || checkIn != null;
+
+  /// Minutes to log in a day, and a full day in the office.
+  final int targetMin, shiftMin, breakMin;
+
+  /// Logged today on tickets that aren't in [tickets] (ones closed since).
+  final int otherTodayMin;
+  final ZohoTimer? timer;
+  final List<ZohoTicket> tickets;
+
+  /// The ticket the timer is on.
+  ZohoTicket? get current {
+    final id = timer?.ticketId;
+    for (final t in tickets) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  List<ZohoTicket> get inProgress => [for (final t in tickets) if (t.inProgress) t];
+  List<ZohoTicket> get todo => [for (final t in tickets) if (!t.inProgress) t];
+
+  /// Minutes on the timer now (0 with no timer).
+  double timerMin(DateTime now, {int skewMs = 0}) => (timer?.elapsedNow(now, skewMs: skewMs) ?? 0) / 60000;
+
+  /// Minutes logged today, the running timer included.
+  double loggedMin(DateTime now, {int skewMs = 0}) =>
+      tickets.fold<int>(otherTodayMin, (a, t) => a + t.todayMin) + timerMin(now, skewMs: skewMs);
+
+  /// Minutes in the office today: the punched-in time when attendance gives it (breaks left
+  /// out), else the time since check-in (0 before it, or with none).
+  double officeMin(DateTime now, {int skewMs = 0}) {
+    final base = officeMs;
+    if (base != null) {
+      final at = officeAt;
+      final since = officeIn && at != null ? now.millisecondsSinceEpoch + skewMs - at.millisecondsSinceEpoch : 0;
+      return (base + (since < 0 ? 0 : since)) / 60000;
+    }
+    final c = checkIn;
+    if (c == null) return 0;
+    final m = (now.millisecondsSinceEpoch + skewMs - c.millisecondsSinceEpoch) / 60000;
+    return m < 0 ? 0 : m;
+  }
+}
+
 // ----------------------------------------------------------------- headphones
 
 /// Sony headphones on the Mac: noise control + battery (`headphones` topic).
@@ -953,6 +1078,7 @@ TopicData parseTopic(String topic, Json j) {
     'github' || 'gitlab' => GithubData(j), // same shape
     'shortcuts' => ShortcutsData(j),
     'calendar' => CalendarData(j),
+    'zoho' => ZohoData(j),
     'headphones' => HeadphonesData(j),
     'pet' => PetData(j),
     'claude.ask' => ClaudeAskData(j),
@@ -962,5 +1088,5 @@ TopicData parseTopic(String topic, Json j) {
 
 const allTopics = [
   'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
-  'calendar', 'headphones', 'pet', 'media.beat', 'claude.ask',
+  'calendar', 'zoho', 'headphones', 'pet', 'media.beat', 'claude.ask',
 ];

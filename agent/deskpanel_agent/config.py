@@ -87,6 +87,26 @@ class HotspotCfg(BaseModel):
     device_id: str | None = None    # which phone; default: the first one
 
 
+class CsapCfg(BaseModel):
+    """CSAP Suite attendance (time in the office). `deskpanel-agent csap-login` fills in token."""
+    token: str | None = None        # secret; never logged
+
+
+class ZohoCfg(BaseModel):
+    """Zoho Sprints (timer and tickets). `deskpanel-agent zoho-login` fills these in."""
+    client_id: str | None = None      # the Self Client from api-console.zoho.in
+    client_secret: str | None = None  # secret; never logged
+    refresh_token: str | None = None  # secret; never logged
+    team_id: str | None = None        # the Sprints workspace
+    user_id: str | None = None        # you, in that workspace
+    zuid: str | None = None           # your Zoho account id (tells your timers from a teammate's)
+    skip_statuses: list[str] = Field(default_factory=lambda: ["QA Review"])  # open, but not yours to work on
+    move_to_in_progress: bool = True  # starting a timer on a To do ticket moves it to In progress
+    target_hours: float = 8           # time to log in a day
+    office_hours: float = 8           # time in the office that makes a full day
+    timer_control: bool = True        # false = the phone can't start / pause / stop timers
+
+
 class CalendarCfg(BaseModel):
     ics_urls: list[str] = Field(default_factory=list)
 
@@ -101,6 +121,8 @@ class Config(BaseModel):
     slack: SlackCfg = Field(default_factory=SlackCfg)
     hotspot: HotspotCfg = Field(default_factory=HotspotCfg)
     calendar: CalendarCfg = Field(default_factory=CalendarCfg)
+    csap: CsapCfg = Field(default_factory=CsapCfg)
+    zoho: ZohoCfg = Field(default_factory=ZohoCfg)
     bambu: BambuCfg = Field(default_factory=BambuCfg)  # only for the desk pet's "3D print finished" coins
 
 
@@ -141,6 +163,19 @@ TEMPLATE = """\
 # and sign in with a viewer account (password + authenticator code). Sign-ins last 30 days.
 # server_url = "https://your-server.onrender.com"
 # device_id = "d_..."   # only if the Server has more than one phone
+
+[csap]
+# Time in the office, from CSAP Suite attendance. Don't paste a token here: run
+#   deskpanel-agent csap-login
+
+[zoho]
+# Zoho Sprints timer and tickets (the Liquid theme's Zoho page). Don't paste tokens here: run
+#   deskpanel-agent zoho-login
+# target_hours = 8        # time to log in a day
+# office_hours = 8        # time in the office that makes a full day
+# timer_control = true    # false = the phone only shows the timer, it can't start or stop it
+# skip_statuses = ["QA Review"]   # tickets in these statuses stay off the page
+# move_to_in_progress = true      # starting a timer on a To do ticket moves it to In progress
 
 [calendar]
 # ics_urls = ["https://calendar.google.com/calendar/ical/.../basic.ics"]

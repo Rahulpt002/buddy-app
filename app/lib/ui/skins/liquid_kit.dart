@@ -13,9 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings.dart';
-import '../fmt.dart';
 import '../icons.dart';
-import '../pages/kit.dart';
 import '../widgets/common.dart';
 import '../widgets/hp_switch.dart';
 import '../pet/pet_ledges.dart';
@@ -65,13 +63,6 @@ Widget lqBig(String v, double size, {String? unit, Color c = lqTx}) => Text.rich
       softWrap: false,
       overflow: TextOverflow.fade,
     );
-
-/// "in 21m" / "now" for an event.
-String lqIn(CalEvent e, DateTime now) {
-  final d = e.start.difference(now);
-  if (d.isNegative) return 'now';
-  return 'in ${dur(d)}';
-}
 
 // ------------------------------------------------------------------ glass mode
 

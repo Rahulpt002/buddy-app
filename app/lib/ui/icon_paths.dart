@@ -31,6 +31,8 @@ const iconPaths = <String, String>{
   'folder': '<path d="M3 6.5a1 1 0 0 1 1-1h5l2 2.2h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
   'lock': '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   'play': '<path d="M8 5.2v13.6L19 12z" fill="currentColor"/>',
+  'stop': '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>',
+  'ticket': '<path d="M4 6h16a1 1 0 0 1 1 1v2.5a2.5 2.5 0 0 0 0 5V17a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2.5a2.5 2.5 0 0 0 0-5V7a1 1 0 0 1 1-1z"/><path d="M14.5 6v2.5M14.5 11v2M14.5 15.5V18"/>',
   'pause': '<rect x="6.5" y="5" width="3.8" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.7" y="5" width="3.8" height="14" rx="1" fill="currentColor" stroke="none"/>',
   'prev': '<path d="M6 5.5v13"/><path d="M18.5 5.5 9 12l9.5 6.5z" fill="currentColor"/>',
   'next': '<path d="M18 5.5v13"/><path d="M5.5 5.5 15 12l-9.5 6.5z" fill="currentColor"/>',

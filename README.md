@@ -194,6 +194,45 @@ Counts follow GitLab's own calendar idea of a contribution (pushes, issues, merg
 comments, approvals); "commits" sums the commits in your pushes, "private" counts events in
 private projects. Heatmap colours use GitLab's thresholds (1–9, 10–19, 20–29, 30+ per day).
 
+### Zoho (Liquid theme)
+In **Liquid**, the Calendar tab is replaced by **Zoho**: the running timer (pause / resume, stop
+and log), time logged today against your target, time in the office since check-in, and your
+In progress and To do tickets, each with a play button. Home shows the timer next to the clock.
+The other themes keep Calendar.
+
+The page has two sources; either works without the other.
+
+**Zoho Sprints (timer and tickets)**, India data centre (`sprints.zoho.in`):
+```sh
+deskpanel-agent zoho-login    # walks you through a Zoho "Self Client"; asks for its id, secret and a one-time code
+deskpanel-agent zoho-check    # prints what the agent reads (tickets, today's logs, timer); changes nothing
+```
+- Tickets: the items you own in every project's upcoming and active sprints and its backlog, in
+  an open or in-progress status. Statuses listed in `skip_statuses` (default `["QA Review"]`) stay
+  off the page.
+- The play / pause / stop buttons drive **Zoho's own timer**, so it shows on the Zoho website
+  too. Stopping makes Zoho write the time log (rounded down to minutes; under a minute nothing is
+  logged). Play on another ticket stops the timer shown first. Starting a To do ticket moves it to
+  In progress (`move_to_in_progress = false` turns that off; `timer_control = false` makes the
+  phone read-only).
+- The timer calls are the ones Zoho's web app uses; they aren't in Zoho's public API docs and may
+  change. If Zoho refuses them the page still shows tickets and logged time.
+- Zoho allows 30 calls a minute, shared with anything else signed in as you (the CSAP timer
+  app), so the agent goes slowly: the timer every minute, today's logs every 5, a sweep of all
+  projects every 30 (the first one takes a few minutes). Nothing is read while no screen shows it.
+
+**CSAP Suite attendance (time in the office):**
+```sh
+deskpanel-agent csap-login    # your CSAP app username and password; only the token is kept
+```
+"In office" is the time you've been punched in today (breaks left out), against `office_hours`
+(default 8). Punched out, it stands still and the page says so.
+
+Settings live under `[zoho]` in `~/.deskpanel/config.toml` (`target_hours`, `office_hours`,
+`timer_control`, `skip_statuses`, `move_to_in_progress`). Restart the agent after signing in.
+Without either sign-in the page shows a setup message; the app's demo mode and
+`deskpanel-agent run --mock` have sample tickets with working timers.
+
 ### Calendar
 - **Phone calendars:** allow calendar access when the app asks. Everything synced to the phone
   (Google, Samsung, Exchange…) appears, refreshed every 10 minutes.
