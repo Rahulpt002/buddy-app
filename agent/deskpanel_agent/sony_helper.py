@@ -1,5 +1,9 @@
 """Bluetooth helper for the headphones collector (macOS): `python -m deskpanel_agent.sony_helper ADDR`.
 
+`python -m deskpanel_agent.sony_helper --find` only prints the connected Sony headset as JSON
+(`["WH-1000XM6", "58-18-…"]` or `null`) and exits: a fresh process's view of Bluetooth, for an
+agent that has been running long enough to lose track of it.
+
 IOBluetooth delivers channel events on the process's main run loop, which in the agent is busy
 with asyncio, so the RFCOMM channel lives here instead: this process's main thread only runs
 the run loop. It's started by the agent (so macOS's Bluetooth permission of the app that runs
@@ -137,4 +141,9 @@ def main(address: str) -> int:  # noqa: C901
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--find"]:
+        from .collectors.headphones import find_headset
+
+        print(json.dumps(find_headset()))
+        raise SystemExit(0)
     raise SystemExit(main(sys.argv[1]) if len(sys.argv) > 1 else 2)

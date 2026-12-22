@@ -43,3 +43,49 @@ def test_only_safe_commands_can_be_sent():
     f = link.request([0x98, 0x00], 0x99)
     assert f.done() and "refused" in str(f.exception())
     assert link._waiting == {}  # nothing sent to the headphones
+
+
+async def test_a_long_running_agent_asks_a_fresh_process_when_it_sees_no_headphones(monkeypatch):
+    from deskpanel_agent.collectors import headphones as hp
+
+    asked = []
+
+    async def fresh():
+        asked.append(1)
+        return ("WH-1000XM6", "58-18-62-c3-4d-35")
+
+    monkeypatch.setattr(hp, "find_headset", lambda: None)  # this process has lost track of Bluetooth
+    monkeypatch.setattr(hp, "find_headset_fresh", fresh)
+    c = hp.HeadphonesCollector()
+    assert await c._locate() == ("WH-1000XM6", "58-18-62-c3-4d-35") and len(asked) == 1
+    assert await c._locate() is None and len(asked) == 1  # not again for half a minute
+    c._fresh_at -= hp.FRESH_EVERY_S
+    assert await c._locate() is not None and len(asked) == 2
+
+    # an open control channel is believed over this process's "not connected"
+    class Link:
+        alive, address = True, "58-18-62-c3-4d-35"
+
+    c.link, c.name = Link(), "WH-1000XM6"
+    assert await c._locate() == ("WH-1000XM6", "58-18-62-c3-4d-35") and len(asked) == 2
+    # and when this process does see them, nobody else is asked
+    c.link = None
+    c._fresh_at = float("-inf")
+    monkeypatch.setattr(hp, "find_headset", lambda: ("WH-1000XM6", "aa"))
+    assert await c._locate() == ("WH-1000XM6", "aa") and len(asked) == 2
+
+
+async def test_the_fresh_look_reads_the_helpers_answer(monkeypatch):
+    from deskpanel_agent.collectors import base, headphones as hp
+
+    answers = iter([(0, '["WH-1000XM6", "58-18-62-c3-4d-35"]\n'), (0, "null\n"), (1, "boom"), (0, "not json")])
+
+    async def run_cmd(*args, timeout=5.0, stdin=None):
+        assert args[1:] == ("-m", "deskpanel_agent.sony_helper", "--find")
+        return next(answers)
+
+    monkeypatch.setattr(base, "run_cmd", run_cmd)
+    assert await hp.find_headset_fresh() == ("WH-1000XM6", "58-18-62-c3-4d-35")
+    assert await hp.find_headset_fresh() is None
+    assert await hp.find_headset_fresh() is None
+    assert await hp.find_headset_fresh() is None

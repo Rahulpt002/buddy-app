@@ -148,6 +148,32 @@ def find_headset() -> tuple[str, str] | None:
     return None
 
 
+async def find_headset_fresh() -> tuple[str, str] | None:
+    """The same question, asked by a short-lived child process.
+
+    An agent that has been running for days can keep answering "not connected" after the
+    headphones come back (seen after a weekend of the Mac sleeping: this process's view of
+    Bluetooth had gone stale, while a new process saw them at once)."""
+    import json  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    from .base import run_cmd  # noqa: PLC0415
+
+    rc, out = await run_cmd(sys.executable, "-m", "deskpanel_agent.sony_helper", "--find", timeout=15)
+    if rc != 0:
+        return None
+    try:
+        found = json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return None
+    if isinstance(found, list) and len(found) == 2 and all(isinstance(x, str) for x in found):
+        return found[0], found[1]
+    return None
+
+
+FRESH_EVERY_S = 30  # how often a child process is asked, while this one sees no headphones
+
+
 class SonyLink:
     """The headset's control channel, run by `deskpanel_agent.sony_helper` in a child process
     (IOBluetooth needs a main run loop, which the agent's asyncio main thread doesn't run).
@@ -273,6 +299,23 @@ class HeadphonesCollector(BaseProvider):
         self.actions = {"headphones.mode": self._set_mode}
         self._loop: asyncio.AbstractEventLoop | None = None
         self._busy = asyncio.Lock()
+        self._fresh_at = float("-inf")
+
+    async def _locate(self) -> tuple[str, str] | None:
+        """The connected headset, if any. This process's own answer is believed when it says
+        yes. When it says no: an open control channel is the better witness, and otherwise a
+        fresh process is asked now and then, because a long-running one can miss a reconnect."""
+        found = await asyncio.to_thread(find_headset)
+        if found:
+            return found
+        if self.link and self.link.alive and self.name:
+            return self.name, self.link.address
+        if time.monotonic() - self._fresh_at >= FRESH_EVERY_S:
+            self._fresh_at = time.monotonic()
+            found = await find_headset_fresh()
+            if found:
+                log.info("headphones: found by a fresh look (this process had lost track of Bluetooth)")
+        return found
 
     async def setup(self) -> None:
         self._loop = asyncio.get_running_loop()
@@ -353,7 +396,7 @@ class HeadphonesCollector(BaseProvider):
             return
         backoff, last_poll = 5.0, 0.0
         while True:
-            found = await asyncio.to_thread(find_headset)
+            found = await self._locate()
             if not found:
                 if self.link:
                     self.link.close()
