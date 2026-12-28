@@ -9,6 +9,7 @@ from .collectors.claude import ClaudeCollector
 from .collectors.claude_ask import ClaudeAskCollector
 from .collectors.github import GithubCollector
 from .collectors.hotspot import HotspotCollector
+from .collectors.house import HouseCollector
 from .collectors.gitlab import GitlabCollector
 from .collectors.headphones import HeadphonesCollector
 from .collectors.media import MediaCollector
@@ -47,6 +48,7 @@ def build_providers(cfg: Config, store: Store | None = None) -> list:
         IcsCalendarCollector(cfg.calendar.ics_urls),
         ZohoCollector(store, cfg.zoho, cfg.csap),
         HotspotCollector(store, cfg.hotspot),
+        HouseCollector(store, cfg.house),
         MouseShare(),
         *extra,
     ]

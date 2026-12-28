@@ -12,6 +12,7 @@ TOPICS = (
     "media",
     "media.art",
     "hotspot",
+    "house",
     "slack",
     "github",
     "gitlab",
@@ -379,6 +380,61 @@ class HotspotData(TopicData):
     session_expires: int | None = None        # epoch ms: DeskPanel's sign-in to the Server
 
 
+class HouseBattery(M):
+    """A battery at home. While it doesn't report, these are the last known values."""
+    pct: float | None = None
+    volts: float | None = None
+    state: Literal["charging", "battery", "full", "steady"] | None = None
+    eta_min: int | None = None                # minutes until full (charging) or empty (battery)
+
+
+class HouseDownload(M):
+    name: str
+    state: Literal["downloading", "waiting", "paused", "checking"] = "waiting"
+    pct: float = 0
+    size: int = 0                             # bytes
+    left: int = 0                             # bytes
+    down_bps: float = 0
+    eta_s: int | None = None
+
+
+class HouseNode(M):
+    """One phone running Homeflix. While it's offline, everything but `online` is the last known."""
+    name: str
+    model: str | None = None
+    online: bool = False
+    last_seen: int | None = None              # epoch ms
+    problem: str | None = None                # why it can't be read although it answers
+    jellyfin: bool | None = None
+    downloader: bool | None = None
+    tailscale: bool | None = None
+    temp_c: float | None = None
+    battery_pct: float | None = None
+    charging: bool | None = None              # on a charger
+    down_bps: float | None = None
+    up_bps: float | None = None
+    net_of: Literal["phone", "downloads"] = "phone"  # what the speed covers
+    storage_total: int | None = None
+    storage_free: int | None = None
+    films: int | None = None
+    media_bytes: int | None = None
+    uptime_s: int | None = None
+    downloads: list[HouseDownload] = Field(default_factory=list)  # unfinished ones, running first
+
+
+class HouseData(TopicData):
+    """The House page: the router's battery, the LED bulb's battery, and Homeflix."""
+    power_set: bool = False                   # a battery page is configured
+    power_online: bool = False                # the battery monitor at home is reporting
+    power_at: int | None = None               # its last reading, epoch ms
+    mains: bool | None = None                 # mains power at home (last known while offline)
+    cut_since: int | None = None              # epoch ms, while the power is out
+    cuts_month: int | None = None
+    pack: HouseBattery | None = None          # the Wi-Fi (router) battery
+    bulb: HouseBattery | None = None          # the LED bulb's own battery
+    nodes: list[HouseNode] = Field(default_factory=list)  # as configured, the main one first
+
+
 class SlackMsg(M):
     id: str                 # "<channel_id>:<ts>"
     ts: int                 # epoch ms
@@ -706,6 +762,7 @@ TOPIC_MODELS: dict[str, type[M]] = {
     "media": MediaData,
     "media.art": MediaArt,
     "hotspot": HotspotData,
+    "house": HouseData,
     "slack": SlackData,
     "github": GithubData,
     "gitlab": GithubData,  # same shape: the phone shows either with one layout

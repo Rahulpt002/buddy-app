@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../pet/pet_layer.dart';
 import '../pet/pet_ledges.dart';
 import 'liquid_claude_ask.dart' show LqAskBanner, askItems;
+import 'liquid_house.dart' show houseHeadline;
 import 'liquid_kit.dart';
 import 'liquid_pages.dart';
 import 'liquid_pet.dart' show LqCoinPill, LqPetSections;
@@ -62,6 +63,7 @@ class LiquidSkin extends Skin {
     PageId.weather: [Color(0xFF6F8DBA), Color(0xFFA9BFDC), Color(0xFF4C6A9A), Color(0xFF22324F)],
     PageId.music: [Color(0xFF6A3FD1), Color(0xFF2A1A6E), Color(0xFFC27BFF), Color(0xFF140C30)],
     PageId.hotspot: [Color(0xFFFFB547), Color(0xFFFF6B3D), Color(0xFFC9822E), Color(0xFF2E1E10)],
+    PageId.house: [Color(0xFF1F8A78), Color(0xFF7A4FC9), Color(0xFFB0662A), Color(0xFF101B26)],
     PageId.timer: [Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFFC2477F), Color(0xFF2B1426)],
     PageId.slack: [Color(0xFF7A2A7E), Color(0xFFE01E5A), Color(0xFF36C5F0), Color(0xFF1A0B1E)],
     PageId.github: [Color(0xFF2EA043), Color(0xFF1F6FEB), Color(0xFF0E7A62), Color(0xFF0B1A28)],
@@ -181,6 +183,7 @@ class _TopBar extends ConsumerWidget {
         PageId.weather => ref.watch(weatherProvider)?.place ?? 'No location set',
         PageId.music => topicData<MediaData>(ref, 'media')?.source ?? 'Your laptop',
         PageId.hotspot => topicData<HotspotData>(ref, 'hotspot')?.name ?? 'Roof phone',
+        PageId.house => houseHeadline(topicData<HouseData>(ref, 'house')),
         PageId.timer => 'Focus and breaks',
         PageId.slack => topicData<SlackData>(ref, 'slack')?.team ?? 'Messages',
         PageId.github => 'Last 12 months',

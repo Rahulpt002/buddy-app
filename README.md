@@ -279,6 +279,16 @@ documented user events. Messages stay on the Mac (last 50, in `~/.deskpanel/desk
 the phone; the agent never logs message text. Slack doesn't tell apps when you read something
 in the Slack app itself, so items clear when you reply, tap them, or tap *Mark all read*.
 
+### House (Liquid theme)
+The House page shows the Wi-Fi and LED bulb batteries at home, and the phones running Homeflix:
+online status, temperature, charge, network speed, storage and downloads. It only reads.
+
+1. In each Homeflix phone's Termux, make a key:
+   `(umask 077; head -c 32 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 40 > ~/homeflix-panel-key)`.
+   It opens `/api/panel` and nothing else. Without the file that address doesn't exist.
+2. Under `[house]` in `~/.deskpanel/config.toml`, set `battery_url` and add one `[[house.homeflix]]`
+   block per phone (`name`, `model`, `url`, `key`), the main phone first. Then restart the agent.
+
 ### Hotspot Monitor (Hotspot page)
 The Hotspot page is the Overview screen of the Hotspot Monitor project
 (`~/Downloads/phone-monitor`): the roof phone's status, signal score, speed, battery, heat,

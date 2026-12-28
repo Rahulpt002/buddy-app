@@ -16,6 +16,7 @@ import '../pages/kit.dart';
 import '../pet/pet_ledges.dart' show PetStage;
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import 'liquid_house.dart';
 import 'liquid_kit.dart';
 import 'liquid_pages_a.dart';
 import 'liquid_pages_b.dart';
@@ -32,6 +33,7 @@ Widget liquidPage(PageId id) => switch (id) {
       PageId.weather => const LqWeatherPage(),
       PageId.github => const LqGithubPage(),
       PageId.hotspot => const LqHotspotPage(),
+      PageId.house => const LqHousePage(),
       PageId.timer => const LqTimerPage(),
       PageId.slack => const LqSlackPage(),
       PageId.shortcuts => const LqControlsPage(),

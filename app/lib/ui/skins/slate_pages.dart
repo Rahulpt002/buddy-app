@@ -41,6 +41,7 @@ Widget slatePage(PageId id) => switch (id) {
   PageId.shortcuts => const _Shortcuts(),
   PageId.pet => const SizedBox.shrink(), // the desk pet is Liquid-only
   PageId.zoho => const SizedBox.shrink(), // so is Zoho
+  PageId.house => const SizedBox.shrink(), // and House
 };
 
 // ------------------------------------------------------------------ small parts

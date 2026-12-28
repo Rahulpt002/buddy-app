@@ -406,6 +406,115 @@ class HotspotData implements TopicData {
   double? get quotaFrac => quota == null || cycleUsed == null ? null : (cycleUsed! / quota!);
 }
 
+// ----------------------------------------------------------------- house
+
+/// A battery at home. While it doesn't report, these are its last known values.
+class HouseBattery {
+  HouseBattery(Json j)
+      : pct = _d(j['pct']),
+        volts = _d(j['volts']),
+        state = j['state'] as String?,
+        etaMin = _i(j['eta_min']);
+  final double? pct, volts;
+
+  /// charging / battery / full / steady, or null.
+  final String? state;
+
+  /// Minutes until full (charging) or empty (on battery).
+  final int? etaMin;
+}
+
+class HouseDownload {
+  HouseDownload(Json j)
+      : name = j['name'] as String? ?? '',
+        state = j['state'] as String? ?? 'waiting',
+        pct = _d(j['pct']) ?? 0,
+        size = _i(j['size']) ?? 0,
+        left = _i(j['left']) ?? 0,
+        downBps = _d(j['down_bps']) ?? 0,
+        etaS = _i(j['eta_s']);
+
+  /// [state]: downloading / waiting / paused / checking.
+  final String name, state;
+  final double pct, downBps;
+  final int size, left;
+  final int? etaS;
+  bool get running => state == 'downloading';
+}
+
+/// A phone running Homeflix. While it's offline, the rest is what it last said.
+class HouseNode {
+  HouseNode(Json j)
+      : name = j['name'] as String? ?? 'Homeflix',
+        model = j['model'] as String?,
+        online = (j['online'] as bool?) ?? false,
+        lastSeen = _ts(j['last_seen']),
+        problem = j['problem'] as String?,
+        jellyfin = j['jellyfin'] as bool?,
+        downloader = j['downloader'] as bool?,
+        tailscale = j['tailscale'] as bool?,
+        tempC = _d(j['temp_c']),
+        batteryPct = _d(j['battery_pct']),
+        charging = j['charging'] as bool?,
+        downBps = _d(j['down_bps']),
+        upBps = _d(j['up_bps']),
+        netWholePhone = j['net_of'] != 'downloads',
+        storageTotal = _i(j['storage_total']),
+        storageFree = _i(j['storage_free']),
+        films = _i(j['films']),
+        mediaBytes = _i(j['media_bytes']),
+        uptimeS = _i(j['uptime_s']),
+        downloads = _list(j['downloads'], HouseDownload.new);
+  final String name;
+  final String? model;
+  final bool online;
+  final DateTime? lastSeen;
+
+  /// Why it can't be read although it answers.
+  final String? problem;
+  final bool? jellyfin, downloader, tailscale, charging;
+  final double? tempC, batteryPct, downBps, upBps;
+
+  /// The speed covers the phone's whole Wi-Fi; false = only its downloads.
+  final bool netWholePhone;
+  final int? storageTotal, storageFree, films, mediaBytes, uptimeS;
+
+  /// Unfinished ones, the running ones first.
+  final List<HouseDownload> downloads;
+}
+
+/// The House page: the router's battery, the LED bulb's battery, and Homeflix.
+class HouseData implements TopicData {
+  HouseData(Json j)
+      : status = _status(j['status']),
+        message = j['message'] as String?,
+        powerSet = (j['power_set'] as bool?) ?? false,
+        powerOnline = (j['power_online'] as bool?) ?? false,
+        powerAt = _ts(j['power_at']),
+        mains = j['mains'] as bool?,
+        cutSince = _ts(j['cut_since']),
+        cutsMonth = _i(j['cuts_month']),
+        pack = j['pack'] == null ? null : HouseBattery(j['pack'] as Json),
+        bulb = j['bulb'] == null ? null : HouseBattery(j['bulb'] as Json),
+        nodes = _list(j['nodes'], HouseNode.new);
+  @override
+  final TopicStatus status;
+  @override
+  final String? message;
+
+  /// [powerSet]: a battery page is configured; [powerOnline]: the monitor at home reports.
+  final bool powerSet, powerOnline;
+  final DateTime? powerAt, cutSince;
+
+  /// Mains power at home (last known while the monitor is offline).
+  final bool? mains;
+  final int? cutsMonth;
+  final HouseBattery? pack, bulb;
+
+  /// As configured on the laptop, the main phone first.
+  final List<HouseNode> nodes;
+}
+
 // ----------------------------------------------------------------- slack
 
 enum SlackKind { dm, group, mention }
@@ -1129,6 +1238,7 @@ TopicData parseTopic(String topic, Json j) {
     'shortcuts' => ShortcutsData(j),
     'calendar' => CalendarData(j),
     'zoho' => ZohoData(j),
+    'house' => HouseData(j),
     'headphones' => HeadphonesData(j),
     'pet' => PetData(j),
     'claude.ask' => ClaudeAskData(j),
@@ -1137,6 +1247,6 @@ TopicData parseTopic(String topic, Json j) {
 }
 
 const allTopics = [
-  'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github', 'gitlab', 'shortcuts',
+  'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'house', 'slack', 'github', 'gitlab', 'shortcuts',
   'calendar', 'zoho', 'headphones', 'pet', 'media.beat', 'claude.ask',
 ];

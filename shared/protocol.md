@@ -99,6 +99,7 @@ Pages render a setup/empty state for anything other than `ok`.
 | `media` | on change + every 5 s resync | OS media session |
 | `media.art` | on track change only (+ once on subscribe) | OS media session |
 | `hotspot` | every 30 s | Hotspot Monitor Server REST (`/api/device`, `/api/events`; settings every 10 min) |
+| `house` | while its page is open: phones every 15 s, batteries every 60 s | battery page (`/api/data`, `/api/power`) and each Homeflix phone (`/api/panel`) |
 | `slack` | on each new / edited / deleted message, and on read | Slack Socket Mode (user events) |
 | `github` | every 15 min | GitHub GraphQL (cached) |
 | `shortcuts` | on change (mic/sound mute, volume) + every 5 s | OS audio APIs |
@@ -173,6 +174,22 @@ App interpolates position: `position_ms + (now - position_at) * rate` while play
 ### `media.art`
 `{"status":"ok","art_id":"9f2c…","mime":"image/jpeg","b64":"…"}` — ≤ 512 px, JPEG q80. `b64:null` → app
 draws the generated fallback artwork seeded by `title`.
+
+### `house`
+The batteries at home and the phones running Homeflix (Liquid's House page). Read-only.
+```json
+{"status":"ok","power_set":true,"power_online":true,"power_at":0,"mains":true,"cut_since":null,"cuts_month":4,
+ "pack":{"pct":82,"volts":12.1,"state":"charging","eta_min":100},
+ "bulb":{"pct":64,"volts":3.92,"state":"charging","eta_min":130},
+ "nodes":[{"name":"Homeflix","model":"Galaxy Fold","online":true,"last_seen":0,"problem":null,"jellyfin":true,
+   "downloader":true,"tailscale":true,"temp_c":38,"battery_pct":85,"charging":true,"down_bps":0,"up_bps":0,
+   "net_of":"phone","storage_total":0,"storage_free":0,"films":15,"media_bytes":0,"uptime_s":0,
+   "downloads":[{"name":"…","state":"downloading","pct":43,"size":0,"left":0,"down_bps":0,"eta_s":300}]}]}
+```
+Battery `state`: `charging`, `battery`, `full`, `steady`. `eta_min` is until full while charging and until
+empty on battery. When the battery monitor (`power_online`) or a phone (`online`) is offline, the other
+values are its last known ones. `net_of` is `downloads` where Android hides the phone's own counters:
+the speed then covers downloads only.
 
 ### `hotspot`
 The Hotspot Monitor Overview for the roof phone, flattened by the agent from its Server's

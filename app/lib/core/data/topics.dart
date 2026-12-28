@@ -22,6 +22,7 @@ Duration staleAfter(String topic) => switch (topic) {
       'system' || 'network' => const Duration(seconds: 6),
       'media' || 'shortcuts' || 'claude' => const Duration(seconds: 30),
       'hotspot' => const Duration(minutes: 2), // the agent polls the Server every 30 s
+      'house' => const Duration(minutes: 3), // every 15-60 s while the page is open
       _ => const Duration(minutes: 40),
     };
 

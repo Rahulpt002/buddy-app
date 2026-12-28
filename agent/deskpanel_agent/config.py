@@ -87,6 +87,20 @@ class HotspotCfg(BaseModel):
     device_id: str | None = None    # which phone; default: the first one
 
 
+class HomeflixNodeCfg(BaseModel):
+    """A phone running Homeflix. `key` is the text in its ~/homeflix-panel-key (read-only access)."""
+    name: str = "Homeflix"
+    model: str | None = None
+    url: str                        # http://<address>:8888
+    key: str                        # secret; never logged
+
+
+class HouseCfg(BaseModel):
+    """The House page: the batteries at home and the Homeflix phones."""
+    battery_url: str | None = None  # the battery page's address
+    homeflix: list[HomeflixNodeCfg] = Field(default_factory=list)
+
+
 class CsapCfg(BaseModel):
     """CSAP Suite attendance (time in the office). `deskpanel-agent csap-login` fills in token."""
     token: str | None = None        # secret; never logged
@@ -120,6 +134,7 @@ class Config(BaseModel):
     gitlab: GitlabCfg = Field(default_factory=GitlabCfg)
     slack: SlackCfg = Field(default_factory=SlackCfg)
     hotspot: HotspotCfg = Field(default_factory=HotspotCfg)
+    house: HouseCfg = Field(default_factory=HouseCfg)
     calendar: CalendarCfg = Field(default_factory=CalendarCfg)
     csap: CsapCfg = Field(default_factory=CsapCfg)
     zoho: ZohoCfg = Field(default_factory=ZohoCfg)
@@ -163,6 +178,17 @@ TEMPLATE = """\
 # and sign in with a viewer account (password + authenticator code). Sign-ins last 30 days.
 # server_url = "https://your-server.onrender.com"
 # device_id = "d_..."   # only if the Server has more than one phone
+
+[house]
+# The House page (Liquid theme): the Wi-Fi and LED bulb batteries at home, and Homeflix.
+# battery_url = "https://your-battery-page.vercel.app"
+# One block per phone running Homeflix, the main one first. The key is the text in that
+# phone's ~/homeflix-panel-key; it can only read the phone's status.
+# [[house.homeflix]]
+# name = "Homeflix"
+# model = "Galaxy Fold"
+# url = "http://homeflix.local:8888"
+# key = "..."
 
 [csap]
 # Time in the office, from CSAP Suite attendance. Don't paste a token here: run

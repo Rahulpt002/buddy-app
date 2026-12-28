@@ -12,7 +12,7 @@ from .protocol import (
     BestDay, MediaOutput, CalendarData, CalEvent, ClaudeData, ClaudeDay, ClaudeToday, ContribDay,
     Cpu, Disk, GithubData, GithubYear, Gpu, Latency, LatencyHistory, LimitWindow,
     Limits, MediaArt, MediaData, ModelUsage, NetRate, NetworkData,
-    HotspotData, HotspotEvent, Ram, RepoCount, ShortcutsData, SlackData, SlackMsg, SpeedProgress,
+    HotspotData, HotspotEvent, HouseBattery, HouseData, HouseDownload, HouseNode, Ram, RepoCount, ShortcutsData, SlackData, SlackMsg, SpeedProgress,
     SpeedResult, Speedtest, Streak, SysHistory, SystemData, TileState, Usage, Week,
     ZohoBlock, ZohoData, ZohoTicket, ZohoTimer,
 )
@@ -38,7 +38,7 @@ def _dur(minutes: float) -> str:
 
 
 class MockProvider:
-    topics = ("system", "network", "claude", "media", "media.art", "hotspot", "slack",
+    topics = ("system", "network", "claude", "media", "media.art", "hotspot", "house", "slack",
               "github", "gitlab", "shortcuts", "calendar", "zoho", "headphones", "media.beat", "claude.ask")
 
     def __init__(self) -> None:
@@ -146,7 +146,7 @@ class MockProvider:
     async def start(self, hub: Hub) -> None:
         self.hub = hub
         for fn in (self._pub_ask, self._pub_beat, self._pub_headphones, self._pub_system, self._pub_network, self._pub_claude, self._pub_media,
-                   self._pub_art, self._pub_hotspot, self._pub_slack, self._pub_github, self._pub_gitlab,
+                   self._pub_art, self._pub_hotspot, self._pub_house, self._pub_slack, self._pub_github, self._pub_gitlab,
                    self._pub_shortcuts, self._pub_calendar, self._pub_zoho):
             fn()
         self._task = asyncio.create_task(self._loop())
@@ -171,6 +171,7 @@ class MockProvider:
                 self._pub_media()
                 self._pub_beat()
                 self._pub_hotspot()
+                self._pub_house()
                 self._pub_shortcuts()
             if n % 60 == 0:
                 self._pub_zoho()  # nothing changed; keeps the phone from calling it stale
@@ -325,6 +326,28 @@ class MockProvider:
             boot_reason="watchdog",
             events=[HotspotEvent(ts=t - m * 60_000, kind=k, severity=sv, message=msg) for (m, k, sv, msg) in ev],
             session_expires=t + 21 * 86400_000,
+        ))
+
+    def _pub_house(self) -> None:
+        t, gb = now_ms(), 10**9
+        self._pub("house", HouseData(
+            power_set=True, power_online=True, power_at=t - 25_000, mains=True, cuts_month=4,
+            pack=HouseBattery(pct=82, volts=12.1, state="charging", eta_min=100),
+            bulb=HouseBattery(pct=64, volts=3.92, state="charging", eta_min=130),
+            nodes=[
+                HouseNode(name="Homeflix", model="Galaxy Fold", online=True, last_seen=t - 5_000, jellyfin=True,
+                          downloader=True, tailscale=True, temp_c=38, battery_pct=85, charging=True,
+                          down_bps=5.2e6, up_bps=0.4e6, storage_total=460 * gb, storage_free=338 * gb, films=15,
+                          media_bytes=51 * gb, uptime_s=76 * 3600,
+                          downloads=[HouseDownload(name="Big Buck Bunny", state="downloading", pct=43, size=int(2.8 * gb),
+                                                   left=int(1.6 * gb), down_bps=5.2e6, eta_s=300),
+                                     HouseDownload(name="Sintel", size=2 * gb, left=2 * gb),
+                                     HouseDownload(name="Tears of Steel", size=3 * gb, left=3 * gb)]),
+                HouseNode(name="Homeflix Office", model="CMF Phone", online=True, last_seen=t - 5_000, jellyfin=True,
+                          downloader=True, tailscale=True, temp_c=31, battery_pct=100, charging=True,
+                          down_bps=2e3, up_bps=1e3, storage_total=228 * gb, storage_free=90 * gb, films=3,
+                          media_bytes=4 * gb, uptime_s=5 * 3600),
+            ],
         ))
 
     def _pub_slack(self) -> None:

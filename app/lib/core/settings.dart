@@ -118,9 +118,9 @@ class AppSettings {
   List<PageId> get visiblePages => pages.where((p) => !hidden.contains(p) && skinHasPage(skin, p)).toList();
 
   /// Pages this theme offers. The desk pet and its Pet tab exist only in Liquid, and so
-  /// does Zoho, which takes Calendar's place there.
+  /// do House and Zoho, which takes Calendar's place there.
   static bool skinHasPage(SkinId skin, PageId p) => switch (p) {
-        PageId.pet || PageId.zoho => skin == SkinId.liquid,
+        PageId.pet || PageId.zoho || PageId.house => skin == SkinId.liquid,
         PageId.calendar => skin != SkinId.liquid,
         _ => true,
       };
@@ -203,9 +203,10 @@ class AppSettings {
         .expand((e) => e)
         .toList();
     // Pages added in later versions go at the end; Zoho goes right after Calendar, whose
-    // slot it takes in Liquid.
-    final pages = [...saved, ...PageId.values.where((p) => !saved.contains(p) && p != PageId.zoho)];
+    // slot it takes in Liquid, and House right after Hotspot.
+    final pages = [...saved, ...PageId.values.where((p) => !saved.contains(p) && p != PageId.zoho && p != PageId.house)];
     if (!saved.contains(PageId.zoho)) pages.insert(pages.indexOf(PageId.calendar) + 1, PageId.zoho);
+    if (!saved.contains(PageId.house)) pages.insert(pages.indexOf(PageId.hotspot) + 1, PageId.house);
     return AppSettings(
       skin: byName(SkinId.values, j['skin'], SkinId.slate),
       navStyle: byName(NavStyle.values, j['nav'], NavStyle.rail),

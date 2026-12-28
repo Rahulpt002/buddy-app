@@ -316,6 +316,7 @@ class _AppBar extends ConsumerWidget {
           PageId.shortcuts => 'Control your laptop',
           PageId.pet => 'Lives on your dashboard',
           PageId.zoho => 'Timer and tickets',
+          PageId.house => 'Power and Homeflix',
         };
         return Padding(
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),

@@ -2,6 +2,8 @@
 // Generated from screens sample/deskpanel-concept-1-slate.html.
 const iconPaths = <String, String>{
   'home': '<path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6H9v6H4a.5.5 0 0 1-.5-.5z"/>',
+  'house': '<path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5z"/><path d="M12.9 9.3l-3.1 4.4h4.4l-3.1 4.4"/>',
+  'bolt': '<path d="M13 3 5.5 13.5H12L11 21l7.5-10.500H12z"/>',
   'system': '<path d="M3 16.5 8 11l4 3.5 4.5-6.5 4.5 4"/><path d="M3 20.5h18"/>',
   'claude': '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
   'calendar': '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',

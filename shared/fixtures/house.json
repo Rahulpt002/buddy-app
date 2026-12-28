@@ -1,0 +1,96 @@
+{
+  "status": "ok",
+  "message": null,
+  "power_set": true,
+  "power_online": true,
+  "power_at": 1797574430553,
+  "mains": true,
+  "cut_since": null,
+  "cuts_month": 4,
+  "pack": {
+    "pct": 82.0,
+    "volts": 12.1,
+    "state": "charging",
+    "eta_min": 100
+  },
+  "bulb": {
+    "pct": 64.0,
+    "volts": 3.92,
+    "state": "charging",
+    "eta_min": 130
+  },
+  "nodes": [
+    {
+      "name": "Homeflix",
+      "model": "Galaxy Fold",
+      "online": true,
+      "last_seen": 1797574450553,
+      "problem": null,
+      "jellyfin": true,
+      "downloader": true,
+      "tailscale": true,
+      "temp_c": 38.0,
+      "battery_pct": 85.0,
+      "charging": true,
+      "down_bps": 5200000.0,
+      "up_bps": 400000.0,
+      "net_of": "phone",
+      "storage_total": 460000000000,
+      "storage_free": 338000000000,
+      "films": 15,
+      "media_bytes": 51000000000,
+      "uptime_s": 273600,
+      "downloads": [
+        {
+          "name": "Big Buck Bunny",
+          "state": "downloading",
+          "pct": 43.0,
+          "size": 2800000000,
+          "left": 1600000000,
+          "down_bps": 5200000.0,
+          "eta_s": 300
+        },
+        {
+          "name": "Sintel",
+          "state": "waiting",
+          "pct": 0.0,
+          "size": 2000000000,
+          "left": 2000000000,
+          "down_bps": 0.0,
+          "eta_s": null
+        },
+        {
+          "name": "Tears of Steel",
+          "state": "waiting",
+          "pct": 0.0,
+          "size": 3000000000,
+          "left": 3000000000,
+          "down_bps": 0.0,
+          "eta_s": null
+        }
+      ]
+    },
+    {
+      "name": "Homeflix Office",
+      "model": "CMF Phone",
+      "online": true,
+      "last_seen": 1797574450553,
+      "problem": null,
+      "jellyfin": true,
+      "downloader": true,
+      "tailscale": true,
+      "temp_c": 31.0,
+      "battery_pct": 100.0,
+      "charging": true,
+      "down_bps": 2000.0,
+      "up_bps": 1000.0,
+      "net_of": "phone",
+      "storage_total": 228000000000,
+      "storage_free": 90000000000,
+      "films": 3,
+      "media_bytes": 4000000000,
+      "uptime_s": 18000,
+      "downloads": []
+    }
+  ]
+}

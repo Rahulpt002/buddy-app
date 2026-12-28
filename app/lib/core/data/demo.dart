@@ -20,7 +20,7 @@ class DemoSource {
   int _tick = 0;
 
   static const _topics = [
-    'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'slack', 'github',
+    'system', 'network', 'claude', 'media', 'media.art', 'hotspot', 'house', 'slack', 'github',
     'shortcuts', 'calendar', 'zoho', 'headphones', 'pet', 'claude.ask',
   ];
 
@@ -151,7 +151,7 @@ class DemoSource {
     if (_tick % 60 == 0 && _data['zoho'] != null) store.ingest('zoho', _data['zoho']!); // still fresh
     if (_tick % 5 == 0) {
       _petDrift(5);
-      for (final t in ['claude', 'media', 'hotspot', 'shortcuts']) {
+      for (final t in ['claude', 'media', 'hotspot', 'house', 'shortcuts']) {
         if (_data[t] != null) store.ingest(t, _data[t]!);
       }
     }
@@ -893,6 +893,7 @@ const _timeKeys = {
   'anchor_ms', // media.beat
   'created_at', 'expires_at', // claude.ask
   'check_in', 'synced_at', // zoho
+  'power_at', 'cut_since', // house
 };
 
 /// Fixtures were captured at [generatedAt]; shift every epoch-ms timestamp so the data

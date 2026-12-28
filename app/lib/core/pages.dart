@@ -7,6 +7,7 @@ enum PageId {
   weather('Weather', 'weather', {}),
   music('Music', 'music', {'media', 'shortcuts', 'media.beat'}), // shortcuts: the laptop's volume; media.beat: the cat dances
   hotspot('Hotspot', 'hotspot', {'hotspot'}),
+  house('House', 'house', {'house'}), // Liquid only: the batteries at home and Homeflix
   timer('Timer', 'timer', {}),
   slack('Slack', 'slack', {'slack'}),
   github('GitHub', 'github', {'github', 'gitlab'}),
