@@ -1,5 +1,6 @@
 // Liquid's House page: the Wi-Fi (router) battery and the LED bulb's battery at home, the main
-// Homeflix phone, what is downloading, and the second Homeflix phone. Everything is read-only
+// Homeflix phone (swipe up for the others), what is downloading, and the next Homeflix phone in
+// short. Everything is read-only
 // and comes from the laptop's `house` topic; whatever is offline keeps its last known values,
 // shown without colour.
 import 'package:flutter/widgets.dart';
@@ -39,16 +40,35 @@ String houseGb(num b) => b >= 1e12
             ? '${(b / 1e9).toStringAsFixed(1)} GB'
             : '${(b / 1e6).round()} MB';
 
-class LqHousePage extends ConsumerWidget {
+class LqHousePage extends ConsumerStatefulWidget {
   const LqHousePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LqHousePage> createState() => _LqHousePageState();
+}
+
+class _LqHousePageState extends ConsumerState<LqHousePage> {
+  /// The big card shows one Homeflix phone; swiping up brings the next one.
+  final _phones = PageController();
+  int _phone = 0;
+
+  @override
+  void dispose() {
+    _phones.dispose();
+    super.dispose();
+  }
+
+  void _showPhone(int i) =>
+      _phones.animateToPage(i, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+
+  @override
+  Widget build(BuildContext context) {
     final d = topicData<HouseData>(ref, 'house')!;
     final h24 = ref.watch(settingsProvider.select((s) => s.clock24));
     final f = ref.watch(settingsProvider.select((s) => s.fahrenheit));
-    final main = d.nodes.firstOrNull;
-    final other = d.nodes.length > 1 ? d.nodes[1] : null;
+    final n = d.nodes.length;
+    // The small card: the phone that comes after the one on the big card.
+    final next = n < 2 ? null : (_phone.clamp(0, n - 1) + 1) % n;
     return Ticker(
       period: const Duration(seconds: 10),
       builder: (context, now) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -61,15 +81,15 @@ class LqHousePage extends ConsumerWidget {
           ]),
         ),
         const SizedBox(width: _gap),
-        Expanded(flex: 402, child: main == null ? _noHomeflix() : _homeflix(main, now, h24, f)),
+        Expanded(flex: 402, child: n == 0 ? _noHomeflix() : _homeflixPhones(d.nodes, now, h24, f)),
         const SizedBox(width: _gap),
         Expanded(
           flex: 290,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(flex: 158, child: _downloads(d)),
-            if (other != null) ...[
+            if (next != null) ...[
               const SizedBox(height: _gap),
-              Expanded(flex: 100, child: _second(other, now, h24, f)),
+              Expanded(flex: 100, child: _second(d.nodes[next], now, h24, f, () => _showPhone(next))),
             ],
           ]),
         ),
@@ -178,6 +198,42 @@ class LqHousePage extends ConsumerWidget {
   }
 
   // ---------------------------------------------------------------- Homeflix
+
+  Widget _homeflixPhones(List<HouseNode> nodes, DateTime now, bool h24, bool f) {
+    if (nodes.length == 1) return _homeflix(nodes.first, now, h24, f);
+    final at = _phone.clamp(0, nodes.length - 1);
+    return Stack(fit: StackFit.expand, children: [
+      ClipRect(
+        clipper: const _CardClip(),
+        child: PageView.builder(
+          controller: _phones,
+          scrollDirection: Axis.vertical,
+          clipBehavior: Clip.none,
+          itemCount: nodes.length,
+          onPageChanged: (i) => setState(() => _phone = i),
+          itemBuilder: (context, i) => _homeflix(nodes[i], now, h24, f),
+        ),
+      ),
+      // Which phone this is, and that there are more above or below.
+      Positioned(
+        right: 6,
+        top: 0,
+        bottom: 0,
+        child: IgnorePointer(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < nodes.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 4,
+                height: i == at ? 16 : 4,
+                margin: const EdgeInsets.symmetric(vertical: 2.5),
+                decoration: BoxDecoration(color: i == at ? lqTx : lqFa, borderRadius: BorderRadius.circular(99)),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
 
   Widget _homeflix(HouseNode n, DateTime now, bool h24, bool f) {
     final on = n.online;
@@ -397,9 +453,10 @@ class LqHousePage extends ConsumerWidget {
         ]),
       );
 
-  // ---------------------------------------------------------------- the second phone
+  // ---------------------------------------------------------------- the next phone
 
-  Widget _second(HouseNode n, DateTime now, bool h24, bool f) {
+  /// The next phone in short; a tap brings it to the big card.
+  Widget _second(HouseNode n, DateTime now, bool h24, bool f, VoidCallback onTap) {
     final on = n.online;
     Widget cell(String v, String l) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -410,6 +467,7 @@ class LqHousePage extends ConsumerWidget {
         );
     final active = n.downloads.where((t) => t.running).length;
     return LqCard(
+      onTap: onTap,
       child: _Fit(height: 88, children: [
         _head(n.name, on ? 'Online' : 'Offline', on ? lqGreen : lqRed, sub: n.model),
         Row(children: [
@@ -459,6 +517,15 @@ class LqHousePage extends ConsumerWidget {
 
   Widget _dot(Color c) => Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: c));
   static const _hair = SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: lqSep));
+}
+
+/// The card's own area, plus the shadow under it.
+class _CardClip extends CustomClipper<Rect> {
+  const _CardClip();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width, size.height + 5);
+  @override
+  bool shouldReclip(_CardClip old) => false;
 }
 
 /// Card content spread over the card's height. On a card lower than [height], everything

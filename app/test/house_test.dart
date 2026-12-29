@@ -139,6 +139,43 @@ void main() {
     }
   }
 
+  testWidgets('swiping up on the Homeflix card brings the next phone, down brings the first back', (t) async {
+    await show(t, fixture());
+    expect(find.text('338 GB free of 460 GB'), findsOneWidget);
+    expect(find.text('90 GB free of 228 GB'), findsNothing);
+    await t.fling(find.text('Storage'), const Offset(0, -200), 900);
+    await t.pump(const Duration(milliseconds: 16));
+    expect(t.takeException(), isNull); // both cards are on screen half way
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('90 GB free of 228 GB'), findsOneWidget);
+    expect(find.text('338 GB free of 460 GB'), findsNothing);
+    expect(find.text('338 GB'), findsOneWidget); // the first phone moved to the small card
+    await t.fling(find.text('Storage'), const Offset(0, 200), 900);
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('338 GB free of 460 GB'), findsOneWidget);
+    // Tapping the small card does the same.
+    await t.tap(find.text('90 GB'));
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('90 GB free of 228 GB'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('one phone only: nothing to swipe to', (t) async {
+    await show(t, fixture()..update('nodes', (n) => [(n as List).first]));
+    await t.fling(find.text('Storage'), const Offset(0, -200), 900);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('338 GB free of 460 GB'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
   test('headlines', () {
     expect(houseHeadline(null), 'Power and Homeflix');
     expect(houseHeadline(HouseData(fixture())), 'Everything is running');

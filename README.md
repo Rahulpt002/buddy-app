@@ -282,6 +282,7 @@ in the Slack app itself, so items clear when you reply, tap them, or tap *Mark a
 ### House (Liquid theme)
 The House page shows the Wi-Fi and LED bulb batteries at home, and the phones running Homeflix:
 online status, temperature, charge, network speed, storage and downloads. It only reads.
+Swipe up on the Homeflix card, or tap the small one, for the next phone.
 
 1. In each Homeflix phone's Termux, make a key:
    `(umask 077; head -c 32 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 40 > ~/homeflix-panel-key)`.
